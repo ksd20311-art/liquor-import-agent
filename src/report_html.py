@@ -413,12 +413,17 @@ def build_html(r: dict) -> str:
         t2 = ("FTA 판정은 확인 필요, 협정세율 적용 시 " + w(diff_fta) + "원 절감") if diff_fta else "FTA 판정은 확인 필요 단계"
     pref = float(v.preferential_rate) * 100 if v.preferential_rate is not None else None
     gen = float(v.general_rate) * 100 if v.general_rate is not None else None
+    import fta as fta_mod
+    checked = fta_mod.last_official_check()
+    per = getattr(v, "period", "") or ""
+    per_txt = (f"규칙표의 이 협정세율 적용 기간은 {per[:4]}-{per[4:6]}-{per[6:8]}~{per[9:13]}-{per[13:15]}-{per[15:17]}이다. " if "~" in per else "")
+    chk_txt = (f"세율 규칙표는 {checked}에 관세청 공식 자료(관세법령정보포털·FTA 포털)와 전수 대조해 일치를 확인했다. " if checked else "")
     if v.agreement and pref is not None and gen is not None:
         p2a = (f"{v.agreement} 협정세율은 {pref:.1f}%로 일반세율 {gen:.1f}%보다 {gen - pref:.1f}%p 낮다. "
                + (f"이 차이로 도착 원가는 {w(diff_fta)}원 달라진다. " if diff_fta else "")
-               + f"다만 협정세율은 원산지증명서와 직접 운송 요건을 갖춘 경우에만 적용된다. ")
+               + f"다만 협정세율은 원산지증명서와 직접 운송 요건을 갖춘 경우에만 적용된다. " + per_txt + chk_txt)
     else:
-        p2a = "이 품목은 규칙표에서 협정세율을 찾지 못해 일반세율을 적용했다. "
+        p2a = "이 품목은 규칙표에서 협정세율을 찾지 못해 일반세율을 적용했다. " + chk_txt
     p2b = (f"원산지 국가 생산 여부 응답은 「{inp.get('made_in_origin') or '모름'}」, 원산지증명서 발급 가능 여부 응답은 「{inp.get('has_certificate') or '모름'}」이다. "
            "확인되지 않은 응답은 추정하지 않고 「모름」으로 두었다. "
            + ("원산지가 확인되지 않아 경유 구매 여부도 판단하지 않았다." if not inp.get("origin_country")

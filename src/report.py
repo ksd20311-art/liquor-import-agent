@@ -152,11 +152,9 @@ def build_pdf(r: dict, path: Path):
         story.append(Paragraph(f"최근 12개월 수입액 합계 {s['usd_12m']:,} USD{unit}{yoy}.", P))
         story.append(Paragraph("출처: 관세청 품목별 국가별 수출입실적(공공데이터포털). 단가는 달러/kg 기준이라 "
                                "병당 가격과는 근사 비교입니다.", S))
-        pos = r.get("position")
-        if pos:
-            story.append(Paragraph(
-                f"가격 위치: 입력가를 달러로 환산한 후보 단가는 약 {pos['unit']:,.0f}달러/kg로 시장 평균 {pos['market_avg']:.2f}달러/kg의 "
-                f"{pos['ratio']:.1f}배입니다(월별 단가 {pos['months_total']}개 중 {pos['months_below']}개보다 높음, 근사값).", P))
+        import trade
+        for line in trade.read_market(s):  # 수입액·물량·평균 단가를 함께 읽은 해석(화면 모양 리포트와 같은 문장)
+            story.append(Paragraph(line, P))
     else:
         story.append(Paragraph(f"자료 없음: {r['trend_msg']}", P))
 
@@ -195,10 +193,16 @@ def build_pdf(r: dict, path: Path):
     if fxi["warning"]:
         story.append(Paragraph(f"경고: {fxi['warning']}", P))
 
-    # 다음 확인
-    story.append(Paragraph("8. 다음 확인 예고 (11월 예정)", H2))
-    story.append(Paragraph("등록한 후보를 매달 다시 계산해 등록 시점 대비 ±5% 이상 변하면 환율·세율·현지가 중 "
-                           "원인별 금액과 함께 알립니다. 현재 버전에는 구현되어 있지 않습니다.", P))
+    # 제품 정보 근거와 매입 조건(화면 모양 리포트의 3쪽·4장과 같은 내용)
+    story.append(Paragraph("8. 제품 정보 근거, 매입 조건(가정 시뮬레이션), 받아야 할 자료", H2))
+    ev = r.get("evidence") or {}
+    if ev.get("rows"):
+        story.append(table([["항목", "값", "근거", "상태"]] + [[a, b, c[:60], d] for a, b, c, d in ev["rows"]],
+                           [32 * mm, 30 * mm, 98 * mm, 20 * mm]))
+    import main as agent
+    for line in agent.summary_lines(r):
+        if line.startswith(("매입 조건", "판단 전에", "시장(")):
+            story.append(Paragraph(line, P))
     story.append(Spacer(1, 6))
     story.append(Paragraph("본 리포트는 참고용이며 법률·세무 자문이 아닙니다. 세액과 FTA 판정은 통관 시 관세사를 통해 확정됩니다.", S))
 

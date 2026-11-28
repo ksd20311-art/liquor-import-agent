@@ -20,6 +20,7 @@ class FtaResult:
     general_rate: Decimal = None
     documents: str = ""
     disclaimer: str = DISCLAIMER
+    period: str = ""  # 규칙표에 적힌 협정세율 적용 기간(YYYYMMDD~YYYYMMDD)
 
 
 def load_fta_rules(path: Path = CONFIG_DIR / "fta_rules.csv") -> list:
@@ -32,11 +33,19 @@ def _rate(text):
     return Decimal(text) if text else None
 
 
+def last_official_check() -> str:
+    """규칙표를 관세청 공식 자료와 마지막으로 대조한 날(tools/verify_rules_official.py가 남긴 스냅숏 파일 이름). 없으면 빈 문자열."""
+    snaps = sorted((CONFIG_DIR.parent / "docs" / "verification").glob("official_snapshot_*.json"))
+    d = snaps[-1].stem.rsplit("_", 1)[-1] if snaps else ""
+    return f"{d[:4]}-{d[4:6]}-{d[6:]}" if len(d) == 8 else ""
+
+
 def judge(origin, purchase_country, liquor_type, year, made_in_origin, has_certificate, rules,
-          hs_code=None) -> FtaResult:
+          hs_code=None, on=None) -> FtaResult:
     """origin: 원산지 국가코드, purchase_country: 구매국 코드,
     made_in_origin/has_certificate: 예/아니오/모름 (None은 모름으로 취급).
-    hs_code가 있고 규칙표에 같은 HS 코드 행이 있으면 그 행을 우선 쓴다(품목별로 세율이 다르므로)."""
+    hs_code가 있고 규칙표에 같은 HS 코드 행이 있으면 그 행을 우선 쓴다(품목별로 세율이 다르므로).
+    on(기준일, date)이 규칙표의 적용 기간이나 기준 연도를 벗어나면 「확인 필요」로 두고 규칙표 갱신을 안내한다."""
     made_in_origin = made_in_origin or UNKNOWN
     has_certificate = has_certificate or UNKNOWN
 
@@ -53,10 +62,21 @@ def judge(origin, purchase_country, liquor_type, year, made_in_origin, has_certi
     agreement = (row["agreement"] or "").strip()
     general = _rate(row["general_rate"])
     pref = _rate(row["preferential_rate"])
-    common = dict(agreement=agreement, preferential_rate=pref, general_rate=general)
+    period = (row.get("period") or "").strip()
+    common = dict(agreement=agreement, preferential_rate=pref, general_rate=general, period=period)
+    stamp = on.strftime("%Y%m%d") if on else ""
+    update = "새 관세율표로 규칙표를 갱신해야 한다(docs/RULES_UPDATE.md)."
 
+    # 기준일이 규칙표의 기준 연도를 넘으면 일반세율도 바뀌었을 수 있다(세율은 해마다 1월 1일에 바뀐다)
+    if on and str(row.get("year") or year) < str(on.year):
+        return FtaResult(CHECK, f"규칙표는 {row.get('year') or year}년 세율 기준인데 기준일은 {on.year}년이다. " + update, **common)
     if not agreement or agreement == "없음":
         return FtaResult(NOT_APPLICABLE, "해당 원산지·품목에 적용되는 협정이 없어 일반세율을 적용한다.", **common)
+    if stamp and "~" in period and period.split("~")[0] > stamp:
+        return FtaResult(CHECK, f"규칙표의 협정세율 적용 기간이 기준일 뒤({period[:4]}-{period[4:6]}-{period[6:8]})에 시작한다. " + update, **common)
+    if stamp and "~" in period and period.split("~")[1] < stamp:
+        return FtaResult(CHECK, f"규칙표의 협정세율 적용 기간({period[:4]}-{period[4:6]}-{period[6:8]}~{period[9:13]}-{period[13:15]}-{period[15:17]})이 "
+                                f"기준일 전에 끝났다. " + update, **common)
     if made_in_origin == NO:
         return FtaResult(NOT_APPLICABLE, "원산지 국가에서 생산된 제품이 아니므로 협정세율 대상이 아니다.", **common)
     if has_certificate == NO:

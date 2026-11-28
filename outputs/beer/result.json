@@ -420,6 +420,7 @@
     "preferential_rate": "0.225",
     "general_rate": "0.3",
     "documents": "",
-    "disclaimer": "참고용 판정이며 실제 적용 여부는 통관 시 관세사를 통해 확정된다."
+    "disclaimer": "참고용 판정이며 실제 적용 여부는 통관 시 관세사를 통해 확정된다.",
+    "period": "20260101~20261231"
   }
 }

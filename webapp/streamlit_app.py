@@ -45,6 +45,7 @@ import intake  # noqa: E402
 import main as agent  # noqa: E402
 import report_html  # noqa: E402
 import review  # noqa: E402
+import screen  # noqa: E402
 import userstore  # noqa: E402
 import watch  # noqa: E402
 
@@ -184,6 +185,8 @@ def pack(inp: dict, result: dict, doc: str, pdf, engine, sample: bool) -> dict:
                              f"{x['yoy_pct']:+.1f}%" if x["yoy_pct"] is not None else "-"] for x in trend["table"]]} if trend else None),
         "trend_msg": result["trend_msg"], "as_of": result["as_of"],
         "fx": f"{inp['currency']} 1단위 {result['fx']['rate']}원 · 적용 주간 {result['fx']['week_start']}~{result['fx']['week_end']}",
+        "requests": (result.get("evidence") or {}).get("requests") or [],
+        "screen": screen.summarize(result),
     }
 
 
@@ -298,6 +301,9 @@ if go:
                 pdf, engine = pdf_bytes(doc, inp["report_name"], result)
             st.session_state.runs += 1
             st.session_state.last = pack(inp, result, doc, pdf, engine, not live)
+            made = [x for x in st.session_state.get("made", []) if x["name"] != st.session_state.last["screen"]["name"]]
+            st.session_state.made = made + [st.session_state.last["screen"]]  # 이번 접속에서 만든 후보(선별표용)
+            st.session_state.pop("screen_pdf", None)
         except (ValueError, agent.AgentError) as ex:
             form_error = f"입력 확인: {ex}"
         except RuntimeError as ex:
@@ -341,7 +347,34 @@ with tab_report:
         cards = "".join(f'<div class="kpi"><span>{e(n)} {last["rates"][n]:g}% 도착 원가</span><b>{landed:,}원</b><small>예상 소비자가 {retail:,}원</small></div>'
                         for n, (landed, retail) in last["costs"].items())
         cards += f'<div class="kpi"><span>FTA 판정</span><b>{e(last["verdict"])}</b><small>{e(last["reason"][:38])}</small></div>'
+        sc = last.get("screen") or {}
+        if sc:
+            cards += (f'<div class="kpi"><span>권고(가정)</span><b>{e(sc["grade"])}</b><small>{e(sc["why"][:40])}</small></div>')
         st.markdown(f'<div class="kpis">{cards}</div>', unsafe_allow_html=True)
+        if last.get("requests"):
+            with st.expander(f"판단 전에 받아야 할 자료 {len(last['requests'])}건 (리포트 3쪽)"):
+                for q in last["requests"]:
+                    st.write("- " + q)
+        made = st.session_state.get("made", [])
+        if len(made) >= 2:
+            with st.expander(f"이번 접속에서 만든 후보 {len(made)}건 비교 (견적 받을 순서)", expanded=True):
+                ranked = screen.rank(made)
+                st.markdown(html_table(["순위", "후보", "도착 원가(원)", "국내 기준가(원)", "매입가 상한", "상한 대비", "권고"],
+                                       [[str(i + 1), x["short"], f"{agent.won(x['landed']):,}", f"{agent.won(x['ref']):,}" if x["ref"] else "-",
+                                         f"{screen.cap(x['price_max'])} {x['currency']}" if x["price_max"] else "-",
+                                         f"{x['vs_now']:+.0f}%" if x["vs_now"] is not None else "-", x["grade"]] for i, x in enumerate(ranked)], hl=0, num_from=2)
+                            + '<div class="src">같은 목표 이익률·기준일로 계산한 가정 시뮬레이션. 상한 대비가 양수면 지금 입력가로도 목표 이익을 남긴다.</div>',
+                            unsafe_allow_html=True)
+                s1, s2 = st.columns(2)
+                sdoc = screen.build_html(made)
+                s1.download_button("후보 선별표 HTML 받기", sdoc, file_name="screening.html", mime="text/html", use_container_width=True)
+                if s2.button("후보 선별표 PDF 만들기", use_container_width=True):
+                    st.session_state.screen_pdf = pdf_bytes(sdoc, "screening")[0]
+                if st.session_state.get("screen_pdf"):
+                    s2.download_button("후보 선별표 PDF 받기", st.session_state.screen_pdf, file_name="screening.pdf", mime="application/pdf",
+                                       use_container_width=True)
+        elif len(made) == 1 and sc.get("ref"):
+            st.caption("후보를 하나 더 만들면 여기에서 견적 받을 순서를 비교합니다(후보 선별표).")
 
         v_report, v_cost, v_trend, v_files = st.tabs(["리포트", "원가 분해", "시장 추이", "요약과 파일"])
         with v_report:

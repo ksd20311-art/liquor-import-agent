@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fx  # noqa: E402
 import intake  # noqa: E402
 import main as agent  # noqa: E402
+import review  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 COUNTRY_CHOICES = ["일본 (JP)", "프랑스 (FR)", "미국 (US)", "칠레 (CL)", "이탈리아 (IT)", "스페인 (ES)",
@@ -45,7 +46,7 @@ class App:
         self.base_h = 640
         self.v = {k: tk.StringVar() for k in
                   ("name", "price", "country", "currency", "type", "hs", "origin", "volume", "abv",
-                   "made", "cert", "domestic", "url", "fx", "margin", "kind")}
+                   "made", "cert", "domestic", "url", "fx", "margin", "kind", "info_url", "comp_file", "ptype", "aged")}
         self.v["country"].set(COUNTRY_CHOICES[0])
         self.v["type"].set(AUTO)
         self.v["hs"].set(AUTO)
@@ -127,7 +128,7 @@ class App:
         # 세부 설정은 메인 창을 키우지 않도록 별도 작은 창으로 띄운다(화면 배율이 커도 넘치지 않음)
         self.adv_win = tk.Toplevel(self.root)
         self.adv_win.title("세부 설정 (비워 두면 자동)")
-        self.adv_win.geometry("600x460")
+        self.adv_win.geometry("620x600")
         self.adv_win.withdraw()
         self.adv_win.protocol("WM_DELETE_WINDOW", self._close_adv)
         self.adv = ttk.Frame(self.adv_win, padding=14)
@@ -142,6 +143,19 @@ class App:
         self._row(self.adv, 12, "과세환율 직접 입력(원/1통화)", ttk.Entry(self.adv, textvariable=self.v["fx"], width=14))
         ttk.Checkbutton(self.adv, text="샘플 모드로 실행(저장된 API 응답 사용)", variable=self.force_sample).grid(row=10, column=1, sticky="w", pady=3)
         ttk.Checkbutton(self.adv, text="받은 API 응답을 샘플로 저장(키 없는 PC에서 같은 제품 재현용)", variable=self.save_samples).grid(row=11, column=1, sticky="w", pady=3)
+        # 중간 평가 보완: 제품 정보 근거와 국내 경쟁제품(매입가 상한 계산)
+        self._row(self.adv, 13, "제품 자료 URL(라벨·판매 페이지)", ttk.Entry(self.adv, textvariable=self.v["info_url"]))
+        cf = ttk.Frame(self.adv)
+        ttk.Entry(cf, textvariable=self.v["comp_file"]).pack(side="left", fill="x", expand=True)
+        ttk.Button(cf, text="찾아보기", command=self._pick_comp).pack(side="left", padx=(4, 0))
+        self._row(self.adv, 14, "국내 경쟁제품 표(CSV)", cf)
+        pa = ttk.Frame(self.adv)
+        ttk.Entry(pa, textvariable=self.v["ptype"], width=16).pack(side="left")
+        ttk.Label(pa, text="  숙성연수").pack(side="left")
+        ttk.Entry(pa, textvariable=self.v["aged"], width=6).pack(side="left")
+        self._row(self.adv, 15, "후보 유형(예: 싱글몰트)", pa)
+        ttk.Label(self.adv, text="경쟁제품 표 양식: inputs\\competitors_yamazaki12.csv (제품명, 용량ml, 유형, 숙성연수, 도수, 판매채널, 판매처, 가격원, 확인일, URL, 비고)",
+                  foreground="#5f636a", wraplength=560).grid(row=16, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
         self.out = tk.Text(f, height=6, wrap="word", state="disabled")
         self.out.grid(row=4, column=0, sticky="nsew")
@@ -171,6 +185,13 @@ class App:
             self.hs_hint.configure(text="품목 코드(HS) 10자리를 직접 입력하세요(예: 2208309000). 위스키 2208.30·와인 2204.21/22/29·청주 2206.00.2010 계열을 쓸 수 있습니다.")
         else:
             self.hs_hint.configure(text="")
+
+    def _pick_comp(self):
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(title="국내 경쟁제품 표(CSV) 고르기", initialdir=str(ROOT / "inputs"),
+                                       filetypes=[("CSV", "*.csv"), ("모든 파일", "*.*")])
+        if p:
+            self.v["comp_file"].set(p)
 
     def _toggle_adv(self):
         """「세부 설정 보기」를 켜면 별도 창을 열고, 끄면 닫는다."""
@@ -228,7 +249,16 @@ class App:
         if v["origin"]:
             v["origin"] = country_code(v["origin"]) or v["origin"]
         try:
-            return intake.build_from_form(v)
+            inp = intake.build_from_form(v)
+            if v.get("comp_file"):
+                if not review.load_competitors(v["comp_file"]):
+                    raise ValueError("경쟁제품 표를 읽지 못했습니다. 열 이름(제품명, 용량ml, 가격원 등)과 숫자를 확인해 주세요.")
+                inp["competitors_file"] = v["comp_file"]
+            if v.get("ptype"):
+                inp["product_type"] = v["ptype"]
+            if v.get("aged"):
+                inp["aged_years"] = v["aged"].rstrip("년")
+            return inp
         except ValueError as e:
             if "통화를 알 수 없습니다" in str(e):  # 통화 칸이 있는 세부 설정 창을 열어 준다
                 self.show_adv.set(True)

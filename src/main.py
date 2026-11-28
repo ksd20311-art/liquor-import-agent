@@ -104,35 +104,6 @@ def serialize(o):
     return o
 
 
-DEFAULT_ABV = {"whisky": 40.0, "wine": 13.0, "sake": 15.0, "brandy": 40.0, "rum": 40.0, "gin": 40.0, "vodka": 40.0,
-               "tequila": 40.0, "beer": 5.0, "takju": 6.0}
-
-
-def price_position(inp, costs, series, as_of, sample, env, save_samples):
-    """후보 가격이 시장(무역통계 평균 수입단가) 어디쯤인지: 입력가(과세가격)를 달러/kg로 환산해 견준다.
-    근사값이다: 순중량 = 용량 × (1 - 0.0013 × 도수)kg/L, 무역통계 수입중량과 같은 기준이라고 가정한다."""
-    if not series or not inp.get("volume_ml"):
-        return None
-    try:
-        usd = fx.get_fx("USD", as_of, sample=sample, env=env, save=save_samples and not sample)
-    except RuntimeError:
-        return None
-    abv = inp.get("abv_percent")
-    assumed = not abv
-    abv = float(abv or DEFAULT_ABV.get(inp["liquor_type"], 40.0))
-    taxable = float(next(iter(costs.values()))["taxable_value"])
-    cand_usd = taxable / float(usd["rate"])
-    net_kg = float(inp["volume_ml"]) / 1000 * (1 - 0.0013 * abv)
-    unit = cand_usd / net_kg
-    months = [x["unit_usd_per_kg"] for x in series["table"] if x["unit_usd_per_kg"]]
-    avg = series["summary"]["unit_12m"]
-    if not months or not avg:
-        return None
-    return {
-        "cand_usd": cand_usd, "net_kg": net_kg, "unit": unit, "market_avg": avg, "ratio": unit / avg,
-        "months_total": len(months), "months_below": sum(1 for m in months if unit > m),
-        "month_min": min(months), "month_max": max(months), "abv_assumed": assumed, "usd_rate": float(usd["rate"]),
-    }
 
 
 def build_result(inp: dict, sample: bool, save_samples: bool = False, as_of: date = None, with_trend: bool = True) -> dict:
@@ -166,7 +137,7 @@ def build_result(inp: dict, sample: bool, save_samples: bool = False, as_of: dat
         verdict = fta.judge(
             origin, inp["purchase_country"], ltype, YEAR_RULE_BASE,
             inp.get("made_in_origin"), inp.get("has_certificate"), fta_rules,
-            hs_code=inp.get("hs_code"),
+            hs_code=inp.get("hs_code"), on=as_of,
         )
     else:  # 일반세율은 원산지와 관계없이 품목 코드로 정해지므로 같은 HS 코드 행에서 가져온다
         g_row = next((x for x in fta_rules if (x.get("hs_code") or "") == (inp.get("hs_code") or "-") and x.get("general_rate")), None)
@@ -299,12 +270,23 @@ def summary_lines(result: dict) -> list:
         lines.append(f"경고: {result['fx']['warning']}")
     if not result["trend"]:
         lines.append(f"시장 추이: {result['trend_msg']}")
-    p = result.get("position")
-    if not p and result["trend"] and not result["input"].get("volume_ml"):
-        lines.append("가격 위치: 용량(ml)을 알 수 없어 계산하지 않았습니다. 용량을 입력하면 시장 평균 단가와 견줍니다.")
-    if p:
-        lines.append(f"가격 위치: 입력가는 약 {p['unit']:,.0f}달러/kg로 시장 평균 수입단가 {p['market_avg']:.2f}달러/kg의 {p['ratio']:.1f}배"
-                     f"(월별 단가 {p['months_total']}개 중 {p['months_below']}개보다 높음, 근사값)")
+    else:
+        p12 = (result["trend"]["summary"].get("periods") or {}).get(12)
+        p3 = (result["trend"]["summary"].get("periods") or {}).get(3)
+        if p12:
+            lines.append(f"시장(최근 12개월, 전년 대비): 수입액 {p12['usd_pct']:+.1f}% · 물량 {p12['kg_pct']:+.1f}% · 평균 단가 {p12['unit_pct']:+.1f}%"
+                         + (f" / 최근 3개월: 수입액 {p3['usd_pct']:+.1f}% · 물량 {p3['kg_pct']:+.1f}% · 평균 단가 {p3['unit_pct']:+.1f}%" if p3 else ""))
+    import screen
+    s = screen.summarize(result)
+    if s["ref"]:
+        lines.append(f"매입 조건(가정 시뮬레이션): 국내 경쟁제품 {s['n_comp']}개 중앙값 {won(s['ref']):,}원, 목표 이익 {s['target']:g}%면 "
+                     + (f"{s['main']} 기준 매입가 상한 {screen.cap(s['price_max'])}{s['currency']}(지금 입력가 대비 {s['vs_now']:+.0f}%)"
+                        if s["price_max"] else "목표 이익 확보 불가") + f" → 권고: {s['grade']}")
+    else:
+        lines.append("매입 조건: 국내 경쟁제품 가격이 없어 판단을 보류합니다(경쟁제품 표를 넣으면 매입가 상한을 계산).")
+    reqs = (result.get("evidence") or {}).get("requests") or []
+    if reqs:
+        lines.append(f"판단 전에 받아야 할 자료 {len(reqs)}건: " + " / ".join(q.split(":")[0] for q in reqs[:6]) + " (리포트 3쪽에 자세히)")
     if "korean_check" in result:
         ok, text = result["korean_check"]
         lines.append("한글 검사(금지어): " + ("통과" if ok else ("건너뜀 - " + text if ok is None else "금지어 발견 - " + text)))

@@ -26,7 +26,9 @@ WINE = {"product_name": "Montes Alpha Cabernet Sauvignon Red Wine 750ml", "liquo
 
 
 def whisky():
-    return json.loads(CANDIDATE.read_text(encoding="utf-8"))
+    d = json.loads(CANDIDATE.read_text(encoding="utf-8"))
+    d.update(local_price=22500, checked_at="2026-10-27")  # 테스트는 1차 기준값으로 고정(입력 파일은 최신 가격)
+    return d
 
 
 @pytest.fixture
@@ -195,7 +197,8 @@ def test_long_product_name_keeps_title_within_40_chars(fake_fx):
 def test_report_layout_page_numbers_and_contents_match():
     """리포트 디자인: 표지를 뺀 모든 쪽 아래에 쪽 번호가 있고, 요약의 장별 결론은 각 장 제목과 같다."""
     import report_html
-    for inp, pages in ((whisky(), 7), (dict(BEER, checked_at="2026-10-27"), 5)):  # 맥주는 저장된 추이가 없어 3장이 빠진다
+    for inp, pages in ((whisky(), 8), (dict(BEER, checked_at="2026-10-27"), 7), (dict(BEER, checked_at="2026-10-27", hs_code="2203000000", origin_country=None), 6)):
+        # 제품 정보 쪽 추가. 맥주도 저장 추이가 생겨 3장이 있고, 원산지 미확인이면 추이를 조회하지 않아 3장이 빠진다
         doc = report_html.build_html(agent.build_result(inp, sample=True))
         sections = re.findall(r'<section class="page[^"]*">', doc)
         assert len(sections) == pages

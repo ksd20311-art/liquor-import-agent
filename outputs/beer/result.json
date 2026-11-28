@@ -1,16 +1,177 @@
 {
-  "position": {
-    "cand_usd": 1.384403806125483,
-    "net_kg": 0.347725,
-    "unit": 3.981318013158338,
-    "market_avg": 0.7876955402811474,
-    "ratio": 5.054386891332799,
-    "months_total": 12,
-    "months_below": 12,
-    "month_min": 0.7716933958716631,
-    "month_max": 0.8203440216537204,
-    "abv_assumed": false,
-    "usd_rate": 1345.2
+  "position": null,
+  "evidence": {
+    "rows": [
+      [
+        "주종",
+        "맥주",
+        "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 종류 맥주",
+        "확인"
+      ],
+      [
+        "품목 코드(HS)",
+        "2203000000",
+        "관세율표 2203.00-0000 맥아로 제조한 맥주",
+        "확인"
+      ],
+      [
+        "용량",
+        "350ml",
+        "가격.com 스펙(350ml×24缶) 및 데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 용량 350ml",
+        "확인"
+      ],
+      [
+        "도수",
+        "5%",
+        "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 도수 5%",
+        "확인"
+      ],
+      [
+        "원산지",
+        "일본",
+        "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본. 구매처도 일본 판매처",
+        "확인"
+      ],
+      [
+        "원산지 국가에서 생산",
+        "예",
+        "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본(국내 유통품 기준 표기)",
+        "확인"
+      ],
+      [
+        "원산지증명서 발급 가능",
+        "모름",
+        "확인 전(추정하지 않음)",
+        "미확인"
+      ]
+    ],
+    "requests": [
+      "원산지증명서 발급 가능: 거래처(수출자)에 FTA 원산지증명서 발급 가능 여부와 방식(기관 발급·자율 발급)을 문의"
+    ]
+  },
+  "competitors": {
+    "rows": [
+      {
+        "name": "아사히 캔 350ml(후보와 같은 제품)",
+        "volume_ml": 350.0,
+        "type": "라거",
+        "aged": "",
+        "abv": "5",
+        "channel": "편의점(CU) 낱개",
+        "shop": "CU(데일리샷 표기)",
+        "price": 4000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/18983?item=120663",
+        "note": "후보 제품의 국내 판매가. 묶음할인 4개 10000원 별도. 데일리샷 표기: 맥주 350ml 5% 일본",
+        "per_cand": 4000.0,
+        "flags": []
+      },
+      {
+        "name": "기린 이치방 캔 350ml",
+        "volume_ml": 350.0,
+        "type": "라거",
+        "aged": "",
+        "abv": "",
+        "channel": "편의점(CU) 낱개",
+        "shop": "CU(데일리샷 표기)",
+        "price": 3200.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/30595?item=384006",
+        "note": "일본 맥주. 묶음할인 4개 10000원 별도",
+        "per_cand": 3200.0,
+        "flags": []
+      },
+      {
+        "name": "삿포로 캔 350ml",
+        "volume_ml": 350.0,
+        "type": "라거",
+        "aged": "",
+        "abv": "",
+        "channel": "편의점(CU) 낱개",
+        "shop": "CU(데일리샷 표기)",
+        "price": 3500.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/21250?item=155697",
+        "note": "일본 맥주. 묶음할인 4개 10000원 별도",
+        "per_cand": 3500.0,
+        "flags": []
+      },
+      {
+        "name": "에비스 캔 350ml",
+        "volume_ml": 350.0,
+        "type": "라거",
+        "aged": "",
+        "abv": "",
+        "channel": "편의점(CU) 낱개",
+        "shop": "CU(데일리샷 표기)",
+        "price": 4500.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/20381?item=136532",
+        "note": "일본 프리미엄 맥주. 묶음할인 4개 12000원 별도",
+        "per_cand": 4500.0,
+        "flags": []
+      }
+    ],
+    "n": 4,
+    "n_used": 4,
+    "channel": "편의점(CU) 낱개",
+    "ref": 3750.0,
+    "min": 3200.0,
+    "max": 4500.0,
+    "enough": true,
+    "checked": "2026-11-28"
+  },
+  "purchase": {
+    "협정세율": {
+      "rows": [
+        {
+          "margin": 0.2,
+          "landed_cap": 3125.0,
+          "price_max": 238.05729449542687,
+          "vs_now_pct": 14.86479830901175
+        },
+        {
+          "margin": 0.3,
+          "landed_cap": 2884.6153846153843,
+          "price_max": 216.7181593938236,
+          "vs_now_pct": 4.56847256638051
+        },
+        {
+          "margin": 0.4,
+          "landed_cap": 2678.571428571429,
+          "price_max": 198.42747216387806,
+          "vs_now_pct": -4.256949498731933
+        }
+      ],
+      "landed_now": 2777.9568980625,
+      "margin_now": 0.3499129531546932,
+      "per_local": 11.264965250000001
+    },
+    "일반세율": {
+      "rows": [
+        {
+          "margin": 0.2,
+          "landed_cap": 3125.0,
+          "price_max": 224.3232198129984,
+          "vs_now_pct": 8.237983021953376
+        },
+        {
+          "margin": 0.3,
+          "landed_cap": 2884.6153846153843,
+          "price_max": 204.21518865956457,
+          "vs_now_pct": -1.4643239278337439
+        },
+        {
+          "margin": 0.4,
+          "landed_cap": 2678.571428571429,
+          "price_max": 186.97973338519282,
+          "vs_now_pct": -9.780587027651233
+        }
+      ],
+      "landed_now": 2920.89551325,
+      "margin_now": 0.2838528399899791,
+      "per_local": 11.954657000000001
+    }
   },
   "input": {
     "product_name": "Asahi Super Dry 350ml",
@@ -21,14 +182,26 @@
     "origin_country": "JP",
     "purchase_country": "JP",
     "currency": "JPY",
-    "local_price": 220.0,
-    "local_price_note": "예시 가격입니다(판매처에서 확인한 값이 아님). 종량세 계산을 보여 주기 위한 입력입니다.",
+    "local_price": 207.25,
+    "local_price_note": "일본 판매처 실제 가격: 가격.com 「スーパードライ 350ml×24缶」 판매처 카쿠야스 4,974엔(송료 무료~, 배송 지역별 상이)을 24캔으로 나눈 1캔 가격(2026-11-28 확인). 같은 페이지 최저가는 야마야 온라인 4,546엔(1캔 189엔, 송료 662엔~ 별도).",
     "price_kind": "retail",
-    "checked_at": "2026-11-16",
+    "checked_at": "2026-11-28",
     "volume_ml": 350,
     "abv_percent": 5.0,
     "made_in_origin": "예",
-    "has_certificate": "모름"
+    "has_certificate": "모름",
+    "product_type": "라거",
+    "competitors_file": "inputs/competitors_asahi350.csv",
+    "price_source_url": "https://kakaku.com/item/K0000661313/",
+    "product_info_url": "https://dailyshot.co/m/item/18983?item=120663",
+    "sources": {
+      "liquor_type": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 종류 맥주",
+      "hs_code": "관세율표 2203.00-0000 맥아로 제조한 맥주",
+      "volume_ml": "가격.com 스펙(350ml×24缶) 및 데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 용량 350ml",
+      "abv_percent": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 도수 5%",
+      "origin_country": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본. 구매처도 일본 판매처",
+      "made_in_origin": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본(국내 유통품 기준 표기)"
+    }
   },
   "assumptions": {
     "_note": "아래 값은 모두 「가정」입니다. 확인된 근거가 없으며 11월에 검증합니다. 리포트에도 가정으로 표시됩니다.",
@@ -45,9 +218,9 @@
     "margin_input": false
   },
   "fx": {
-    "rate": "8.465",
-    "week_start": "2026-11-15",
-    "week_end": "2026-11-21",
+    "rate": "8.3599",
+    "week_start": "2026-11-22",
+    "week_end": "2026-11-28",
     "source": "관세청_관세환율정보 API(실시간 호출)",
     "warning": ""
   },
@@ -57,49 +230,49 @@
   },
   "costs": {
     "협정세율": {
-      "taxable_value": "1862.3000",
-      "customs": "419.0175000",
+      "taxable_value": "1732.589275",
+      "customs": "389.832586875",
       "liquor_tax": "309.995",
       "edu_tax": "92.99850",
-      "vat": "268.431100000",
-      "total_tax": "1090.442100000",
+      "vat": "252.54153618750",
+      "total_tax": "1045.36762306250",
       "customs_rate": "0.225",
       "clearance_domestic": "0",
-      "landed_cost": "2952.742100000",
-      "expected_retail": "3838.5647300000"
+      "landed_cost": "2777.95689806250",
+      "expected_retail": "3611.343967481250"
     },
     "일반세율": {
-      "taxable_value": "1862.3000",
-      "customs": "558.69000",
+      "taxable_value": "1732.589275",
+      "customs": "519.7767825",
       "liquor_tax": "309.995",
       "edu_tax": "92.99850",
-      "vat": "282.3983500",
-      "total_tax": "1244.0818500",
+      "vat": "265.535955750",
+      "total_tax": "1188.306238250",
       "customs_rate": "0.3",
       "clearance_domestic": "0",
-      "landed_cost": "3106.3818500",
-      "expected_retail": "4038.29640500"
+      "landed_cost": "2920.895513250",
+      "expected_retail": "3797.1641672250"
     }
   },
   "ref_costs": null,
   "sensitivity": {
     "협정세율": {
       "per_krw": "1.34750",
-      "ten_pct_local": "22.00",
-      "ten_pct_krw": "186.23000",
-      "ten_pct_delta": "250.9449250000",
-      "clearance_per_krw": "1.000000000",
+      "ten_pct_local": "20.725",
+      "ten_pct_krw": "173.2589275",
+      "ten_pct_delta": "233.466404806250",
+      "clearance_per_krw": "1.00000000000",
       "clearance_example": "100000",
-      "clearance_delta": "100000.000000000"
+      "clearance_delta": "100000.00000000000"
     },
     "일반세율": {
       "per_krw": "1.430",
-      "ten_pct_local": "22.00",
-      "ten_pct_krw": "186.23000",
-      "ten_pct_delta": "266.30890000",
-      "clearance_per_krw": "1.0000000",
+      "ten_pct_local": "20.725",
+      "ten_pct_krw": "173.2589275",
+      "ten_pct_delta": "247.7602663250",
+      "clearance_per_krw": "1.000000000",
       "clearance_example": "100000",
-      "clearance_delta": "100000.0000000"
+      "clearance_delta": "100000.000000000"
     }
   },
   "trend": {
@@ -196,12 +369,46 @@
       "usd_prev_12m": 78595093,
       "months_available": 12,
       "unit_12m": 0.7876955402811474,
-      "yoy_12m_pct": 20.675650832298142
+      "yoy_12m_pct": 20.675650832298142,
+      "periods": {
+        "12": {
+          "months": 12,
+          "from": "202511",
+          "to": "202610",
+          "prev_from": "202411",
+          "prev_to": "202510",
+          "usd": 94845140,
+          "usd_prev": 78595093,
+          "kg": 120408375,
+          "kg_prev": 96967787,
+          "unit": 0.7876955402811474,
+          "unit_prev": 0.8105278611751756,
+          "usd_pct": 20.675650832298142,
+          "kg_pct": 24.173582511478784,
+          "unit_pct": -2.8169692847971772
+        },
+        "3": {
+          "months": 3,
+          "from": "202608",
+          "to": "202610",
+          "prev_from": "202508",
+          "prev_to": "202510",
+          "usd": 26452395,
+          "usd_prev": 23389473,
+          "kg": 33184962,
+          "kg_prev": 29035484,
+          "unit": 0.7971199424606844,
+          "unit_prev": 0.805547894431517,
+          "usd_pct": 13.095301463183894,
+          "kg_pct": 14.291058485541352,
+          "unit_pct": -1.0462384706225625
+        }
+      }
     }
   },
   "trend_msg": "",
   "sample_mode": false,
-  "as_of": "2026-11-16",
+  "as_of": "2026-11-28",
   "pdf_engine": "html",
   "fta": {
     "verdict": "확인 필요",

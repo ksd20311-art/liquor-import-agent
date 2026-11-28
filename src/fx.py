@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES = ROOT / "data" / "samples"
 FX_URL = "https://apis.data.go.kr/1220000/retrieveTrifFxrtInfo/getRetrieveTrifFxrtInfo"
+CACHE_SECONDS = 6 * 3600
+_LIVE_CACHE = {}  # (통화, 주 시작일) -> (받은 시각, 결과)
 
 
 def load_env(path: Path = None) -> dict:
@@ -162,6 +164,9 @@ def get_fx(currency: str, on: date, sample: bool = False, env: dict = None, save
                            "환율을 직접 입력해 주세요(--fx-rate 또는 입력 창 세부 설정).")
 
     key = env.get("DATA_GO_KR_KEY_FX") or env.get("DATA_GO_KR_KEY")
+    hit = _LIVE_CACHE.get((currency, start))
+    if key and hit and time.time() - hit[0] < CACHE_SECONDS:  # 같은 주간·통화는 다시 부르지 않는다(여러 후보·사용자 확인 시 호출 한도 보호)
+        return dict(hit[1])
     problems = []
     if key:
         for back in range(3):  # 해당 주간 값이 아직 없으면 직전 주간까지 시도
@@ -187,7 +192,10 @@ def get_fx(currency: str, on: date, sample: bool = False, env: dict = None, save
                 (SAMPLES / f"fx_import_{s:%Y%m%d}.xml").write_text(body.replace(key, "***"), encoding="utf-8")
             if rate:
                 warn = "" if back == 0 else f"해당 주간 고시값이 없어 직전 {back}주 전 값을 사용했습니다."
-                return _result(rate, s, "관세청_관세환율정보 API(실시간 호출)", warn)
+                res = _result(rate, s, "관세청_관세환율정보 API(실시간 호출)", warn)
+                if back == 0:  # 해당 주간 고시값만 기억한다(직전 주 대체값은 곧 바뀔 수 있음)
+                    _LIVE_CACHE[(currency, start)] = (time.time(), dict(res))
+                return res
             problems.append(f"{s:%Y-%m-%d} 주간 응답에 {currency} 환율이 없음")
     else:
         problems.append("API 키 없음")

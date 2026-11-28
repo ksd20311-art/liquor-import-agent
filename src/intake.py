@@ -325,8 +325,10 @@ def suggest_product(name: str, country: str) -> dict:
     return {
         "liquor_type": ltype,
         "hs_code": suggest_hs(ltype, name, brand["hs_code"] if brand_ok else None) if ltype else None,
-        "origin_country": (brand["origin"] if brand_ok and brand["origin"] else country),
+        # 원산지는 브랜드 사전에 있을 때만 제안한다. 구매국으로 대신 채우지 않는다(교수 피드백 2026-11-23)
+        "origin_country": brand["origin"] if brand_ok and brand["origin"] else None,
         "brand_matched": brand["alias"] if brand_ok else None,
+        "type_source": ("제품명의 주종 단어" if kw_type else "브랜드 사전") if ltype else None,
         "volume_ml": vol,
         "abv_percent": abv,
         "unsupported": hint,
@@ -377,11 +379,19 @@ def build_from_form(v: dict) -> dict:
     confirmed = bool(hs_in)  # 품목 코드를 사용자가 직접 정한 경우만 「확인」
     hs = hs_in or (sug["hs_code"] if sug["liquor_type"] == ltype else suggest_hs(ltype, g("name")))
     origin = (check_country(normalize_country(g("origin")), g("origin")) if g("origin")
-              else (sug["origin_country"] if sug["liquor_type"] == ltype else country))
+              else (sug["origin_country"] if sug["liquor_type"] == ltype else None))
     vol = parse_volume(g("volume")) if g("volume") else sug["volume_ml"]
     abv = parse_abv(g("abv")) if g("abv") else sug["abv_percent"]
     if ltype in SPECIFIC_TYPES and not vol:
         raise ValueError(f"{_eun(TYPE_NAMES[ltype])} 용량에 세금이 붙는 종량세 주종입니다. 용량(ml)을 입력해 주세요(예: 330, 500).")
+    doc = g("info_url")  # 라벨 사진·판매 페이지 등 제품 자료(있으면 사용자가 넣은 값의 근거로 표시)
+    by_user = f"사용자 입력(제품 자료: {doc})" if doc else "사용자 입력(근거 자료 미기재)"
+    sources = {
+        "liquor_type": (by_user if (explicit_type or hs_type) else f"자동 추정({sug.get('type_source') or '제품명'})"),
+        "volume_ml": (by_user if g("volume") else ("제품명 표기" if vol else None)),
+        "abv_percent": (by_user if g("abv") else ("제품명 표기" if abv else None)),
+        "origin_country": (by_user if g("origin") else ("자동 추정(브랜드 사전)" if origin else None)),
+    }
     return {
         "product_name": g("name"), "product_name_ko": g("name"), "liquor_type": ltype, "hs_code": hs,
         "origin_country": origin, "purchase_country": country, "currency": currency, "local_price": price,
@@ -394,6 +404,7 @@ def build_from_form(v: dict) -> dict:
         "price_kind": parse_price_kind(g("kind")),
         "info_confirmed": confirmed,
         "intake_notes": [f"주종 {TYPE_NAMES[ltype]}", f"HS 코드 {hs}"],
+        "sources": sources, "product_info_url": doc,
     }
 
 
@@ -464,8 +475,8 @@ def build_candidate(args) -> dict:
         hs = parse_hs(_ask("HS 코드(10자리)", hs, yes, required=True))
     notes.append(f"HS 코드 {hs}: " + ("인자로 지정" if hs_arg else "규칙 기반 제안"))
 
-    raw_origin = _ask("원산지(생산) 국가 코드", args.origin or sug["origin_country"], yes, required=True)
-    origin = check_country(normalize_country(raw_origin), raw_origin)
+    raw_origin = _ask("원산지(생산) 국가 코드(라벨로 확인, 모르면 Enter)", args.origin or sug["origin_country"], yes)
+    origin = check_country(normalize_country(raw_origin), raw_origin) if raw_origin else None  # 구매국으로 대신 채우지 않는다
     vol = parse_volume(args.volume) if getattr(args, "volume", None) else sug["volume_ml"]
     abv = sug["abv_percent"]
     if not yes:
@@ -508,4 +519,10 @@ def build_candidate(args) -> dict:
         "price_kind": parse_price_kind(getattr(args, "price_kind", None)),
         "info_confirmed": not yes,
         "intake_notes": notes,
+        "sources": {
+            "liquor_type": "사용자 입력(근거 자료 미기재)" if (args.type or hs_arg or not yes) else f"자동 추정({sug.get('type_source') or '제품명'})",
+            "volume_ml": ("사용자 입력(근거 자료 미기재)" if (getattr(args, "volume", None) or not yes) else "제품명 표기") if vol else None,
+            "abv_percent": ("사용자 입력(근거 자료 미기재)" if not yes else "제품명 표기") if abv else None,
+            "origin_country": (("사용자 입력(근거 자료 미기재)" if (args.origin or not yes) else "자동 추정(브랜드 사전)") if origin else None),
+        },
     }

@@ -214,7 +214,7 @@ class App:
             return
         self.v["type"].set(next((k for k, x in TYPE_LABELS.items() if x == s["liquor_type"]), AUTO))
         self.v["hs"].set(intake.hs_label(s["hs_code"]) if s["hs_code"] else AUTO)
-        self.v["origin"].set(s["origin_country"])
+        self.v["origin"].set(s["origin_country"] or "")  # 브랜드 사전에 없으면 비워 둔다(구매국으로 채우지 않음)
         self.v["volume"].set("" if s["volume_ml"] is None else str(s["volume_ml"]))
         self.v["abv"].set("" if s["abv_percent"] is None else f"{s['abv_percent']:g}")
         self._say("제안값을 채웠습니다. 확인하고 필요하면 고친 뒤 [리포트 만들기]를 누르세요.")
@@ -243,7 +243,7 @@ class App:
         self.pdf = agent.write_outputs(inp, result, ROOT / "outputs" / "runs" / inp["report_name"])
         self.last_inp, self.last_sample = inp, use_sample
         auto = (f"자동으로 정한 값: 주종 {intake.TYPE_NAMES[inp['liquor_type']]}, HS 코드 {inp['hs_code']}, "
-                f"원산지 {inp['origin_country']}, 증명서 응답 「{inp['has_certificate']}」"
+                f"원산지 {inp['origin_country'] or '미확인'}, 증명서 응답 「{inp['has_certificate']}」"
                 + ("" if inp["info_confirmed"] else " (주종·코드는 화면에서 확인·수정 가능)"))
         return [auto] + agent.summary_lines(result)
 

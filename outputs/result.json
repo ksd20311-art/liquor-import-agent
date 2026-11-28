@@ -1,16 +1,213 @@
 {
-  "position": {
-    "cand_usd": 141.58675289919714,
-    "net_kg": 0.66087,
-    "unit": 214.24297199025096,
-    "market_avg": 9.953861988556381,
-    "ratio": 21.52360282235768,
-    "months_total": 12,
-    "months_below": 12,
-    "month_min": 7.608860216371939,
-    "month_max": 15.681290035766969,
-    "abv_assumed": false,
-    "usd_rate": 1345.2
+  "position": null,
+  "evidence": {
+    "rows": [
+      [
+        "주종",
+        "위스키",
+        "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): シングルモルトウイスキー 표기",
+        "확인"
+      ],
+      [
+        "품목 코드(HS)",
+        "2208309000",
+        "YES FTA·UNI-PASS 품목 조회 2208.30-9000 기타 위스키(화면 inputs/evidence/yes_fta_2208309000_other.png)",
+        "확인"
+      ],
+      [
+        "용량",
+        "700ml",
+        "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 容量 700ml",
+        "확인"
+      ],
+      [
+        "도수",
+        "43%",
+        "데일리샷 상품정보 및 가격.com 스펙 표기(제조사 페이지에는 도수 표기 없음)",
+        "확인"
+      ],
+      [
+        "원산지",
+        "일본",
+        "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 일본양주주조조합 재패니즈 위스키 표시 기준(일본 내 증류·숙성·병입) 적합 제품 표기, 라벨 Yamazaki Distillery",
+        "확인"
+      ],
+      [
+        "원산지 국가에서 생산",
+        "예",
+        "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 재패니즈 위스키 표시 기준 적합(일본 내 생산)",
+        "확인"
+      ],
+      [
+        "원산지증명서 발급 가능",
+        "모름",
+        "확인 전(추정하지 않음)",
+        "미확인"
+      ]
+    ],
+    "requests": [
+      "원산지증명서 발급 가능: 거래처(수출자)에 FTA 원산지증명서 발급 가능 여부와 방식(기관 발급·자율 발급)을 문의"
+    ]
+  },
+  "competitors": {
+    "rows": [
+      {
+        "name": "야마자키 12년(후보와 같은 제품)",
+        "volume_ml": 700.0,
+        "type": "재패니즈 싱글몰트",
+        "aged": "12",
+        "abv": "43",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "위스키 오크통",
+        "price": 390000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/3240?item=491302",
+        "note": "후보 제품의 국내 판매가. 데일리샷 표기: 재패니즈 싱글몰트 위스키 700ml 43% 일본",
+        "per_cand": 390000.0,
+        "flags": []
+      },
+      {
+        "name": "하쿠슈 12년",
+        "volume_ml": 700.0,
+        "type": "재패니즈 싱글몰트",
+        "aged": "12",
+        "abv": "43",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "위스키 오크통",
+        "price": 390000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/3271?item=491528",
+        "note": "산토리 싱글몰트. 데일리샷 표기: 재패니즈 위스키 700ml 43% 일본",
+        "per_cand": 390000.0,
+        "flags": []
+      },
+      {
+        "name": "닛카 싱글몰트 요이치 10년",
+        "volume_ml": 700.0,
+        "type": "재패니즈 싱글몰트",
+        "aged": "10",
+        "abv": "45",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "까를로스 바",
+        "price": 420000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/34325?item=627218",
+        "note": "숙성 10년(후보와 2년 차이)",
+        "per_cand": 420000.0,
+        "flags": []
+      },
+      {
+        "name": "맥캘란 12년 더블 캐스크",
+        "volume_ml": 700.0,
+        "type": "스카치 싱글몰트",
+        "aged": "12",
+        "abv": "40",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "보틀하우스",
+        "price": 109000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/29166?item=556372",
+        "note": "스코틀랜드산. 참고용",
+        "per_cand": 109000.0,
+        "flags": [
+          "유형 다름"
+        ]
+      },
+      {
+        "name": "글렌피딕 12년",
+        "volume_ml": 700.0,
+        "type": "스카치 싱글몰트",
+        "aged": "12",
+        "abv": "40",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "보틀하우스",
+        "price": 65000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/2329?item=556211",
+        "note": "스코틀랜드산. 구형 케이스 표기. 참고용",
+        "per_cand": 65000.0,
+        "flags": [
+          "유형 다름"
+        ]
+      },
+      {
+        "name": "더 글렌리벳 12년",
+        "volume_ml": 700.0,
+        "type": "스카치 싱글몰트",
+        "aged": "12",
+        "abv": "40",
+        "channel": "데일리샷 스토어(픽업)",
+        "shop": "보틀하우스",
+        "price": 59000.0,
+        "checked": "2026-11-28",
+        "url": "https://dailyshot.co/m/item/2330?item=556394",
+        "note": "스코틀랜드산. 쿠폰 적용 전 판매가. 참고용",
+        "per_cand": 59000.0,
+        "flags": [
+          "유형 다름"
+        ]
+      }
+    ],
+    "n": 6,
+    "n_used": 3,
+    "channel": "데일리샷 스토어(픽업)",
+    "ref": 390000.0,
+    "min": 390000.0,
+    "max": 420000.0,
+    "enough": true,
+    "checked": "2026-11-28"
+  },
+  "purchase": {
+    "협정세율": {
+      "rows": [
+        {
+          "margin": 0.2,
+          "landed_cap": 325000.0,
+          "price_max": 16112.180944356765,
+          "vs_now_pct": -29.947039372361893
+        },
+        {
+          "margin": 0.3,
+          "landed_cap": 300000.0,
+          "price_max": 14872.782410175476,
+          "vs_now_pct": -35.33572865141097
+        },
+        {
+          "margin": 0.4,
+          "landed_cap": 278571.4285714286,
+          "price_max": 13810.440809448655,
+          "vs_now_pct": -39.954605176310196
+        }
+      ],
+      "landed_now": 463934.71037936,
+      "margin_now": -0.15936447246834262,
+      "per_local": 20.17107436432
+    },
+    "일반세율": {
+      "rows": [
+        {
+          "margin": 0.2,
+          "landed_cap": 325000.0,
+          "price_max": 15212.584174963515,
+          "vs_now_pct": -33.858329674071676
+        },
+        {
+          "margin": 0.3,
+          "landed_cap": 300000.0,
+          "price_max": 14042.385392274015,
+          "vs_now_pct": -38.94615046837385
+        },
+        {
+          "margin": 0.4,
+          "landed_cap": 278571.4285714286,
+          "price_max": 13039.357864254442,
+          "vs_now_pct": -43.30713972063286
+        }
+      ],
+      "landed_now": 491369.507904,
+      "margin_now": -0.2062999560888601,
+      "per_local": 21.363891648
+    }
   },
   "input": {
     "product_name": "サントリーシングルモルトウイスキー 山崎12年 700ml",
@@ -21,21 +218,33 @@
     "origin_country": "JP",
     "purchase_country": "JP",
     "currency": "JPY",
-    "local_price": 22500.0,
-    "local_price_note": "일본 판매처 실제 가격(세금 포함, 송료 무료): 라쿠텐 이치바 22,500엔. 가격.com 3개 판매처 가격 범위 21,879~23,980엔(최저가 슈루이닷컴 21,879엔은 송료 879엔~ 포함 표기). 일본 내 소비세 환급 여부는 가정하지 않고 세금 포함가를 사용함.",
+    "local_price": 23000.0,
+    "local_price_note": "일본 판매처 실제 가격(세금 포함, 송료 무료): 가격.com 경유 라쿠텐 이치바 23,000엔(2026-11-28 확인). 가격.com 3개 판매처 범위 21,879~24,300엔(최저가 슈루이닷컴 21,879엔은 송료 879엔~ 별도). 일본 소비세 환급 여부는 가정하지 않고 세금 포함가를 사용함.",
     "price_source_url": "https://kakaku.com/item/K0000695153/",
     "manufacturer_price_jpy_ex_tax": 16000,
     "manufacturer_price_url": "https://products.suntory.co.jp/d/4901777188914/",
     "manufacturer_price_note": "메이커 희망소매가 16,000円(소비세 별도), 용량 700ml, JAN 4901777188914. 제조사 공식 페이지 스크린샷 확인(사용자 제공).",
     "domestic_price": 390000.0,
-    "domestic_price_note": "데일리샷 아로마주류샵(서울 강남구) 판매가 390,000원, 방문픽업 기준",
-    "domestic_price_url": "https://dailyshot.co/m/item/3240?item=552345",
-    "checked_at": "2026-10-27",
+    "domestic_price_note": "데일리샷 스토어(위스키 오크통) 판매가 390,000원, 방문픽업 기준(2026-11-28 확인)",
+    "domestic_price_url": "https://dailyshot.co/m/item/3240?item=491302",
+    "checked_at": "2026-11-28",
     "volume_ml": 700,
     "abv_percent": 43.0,
     "abv_source": "데일리샷 상품정보 및 가격.com 스펙 표기(제조사 페이지에는 도수 표기 없음)",
     "made_in_origin": "예",
     "has_certificate": "모름",
+    "product_info_url": "https://products.suntory.co.jp/d/4901777188914/",
+    "product_type": "재패니즈 싱글몰트",
+    "aged_years": 12,
+    "sources": {
+      "liquor_type": "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): シングルモルトウイスキー 표기",
+      "hs_code": "YES FTA·UNI-PASS 품목 조회 2208.30-9000 기타 위스키(화면 inputs/evidence/yes_fta_2208309000_other.png)",
+      "volume_ml": "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 容量 700ml",
+      "abv_percent": "데일리샷 상품정보 및 가격.com 스펙 표기(제조사 페이지에는 도수 표기 없음)",
+      "origin_country": "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 일본양주주조조합 재패니즈 위스키 표시 기준(일본 내 증류·숙성·병입) 적합 제품 표기, 라벨 Yamazaki Distillery",
+      "made_in_origin": "산토리 공식 제품 페이지(products.suntory.co.jp, 화면 inputs/evidence/suntory_official_page_20261027.png): 재패니즈 위스키 표시 기준 적합(일본 내 생산)"
+    },
+    "competitors_file": "inputs/competitors_yamazaki12.csv",
     "price_kind": "retail"
   },
   "assumptions": {
@@ -53,9 +262,9 @@
     "margin_input": false
   },
   "fx": {
-    "rate": "8.465",
-    "week_start": "2026-11-15",
-    "week_end": "2026-11-21",
+    "rate": "8.3599",
+    "week_start": "2026-11-22",
+    "week_end": "2026-11-28",
     "source": "관세청_관세환율정보 API(실시간 호출)",
     "warning": ""
   },
@@ -65,74 +274,74 @@
   },
   "costs": {
     "협정세율": {
-      "taxable_value": "190462.5000",
-      "customs": "25331.5125000",
-      "liquor_tax": "155371.689000000",
-      "edu_tax": "46611.50670000000",
-      "vat": "41777.7208200000000",
-      "total_tax": "269092.4290200000000",
+      "taxable_value": "192277.70000",
+      "customs": "25572.93410000",
+      "liquor_tax": "156852.4565520000",
+      "edu_tax": "47055.736965600000",
+      "vat": "42175.88276176000000",
+      "total_tax": "271657.01037936000000",
       "customs_rate": "0.133",
       "clearance_domestic": "0",
-      "landed_cost": "459554.9290200000000",
-      "expected_retail": "597421.40772600000000"
+      "landed_cost": "463934.71037936000000",
+      "expected_retail": "603115.123493168000000"
     },
     "일반세율": {
-      "taxable_value": "190462.5000",
-      "customs": "38092.50000",
-      "liquor_tax": "164559.6000000",
-      "edu_tax": "49367.880000000",
-      "vat": "44248.24800000000",
-      "total_tax": "296268.22800000000",
+      "taxable_value": "192277.70000",
+      "customs": "38455.540000",
+      "liquor_tax": "166127.93280000",
+      "edu_tax": "49838.3798400000",
+      "vat": "44669.955264000000",
+      "total_tax": "299091.807904000000",
       "customs_rate": "0.2",
       "clearance_domestic": "0",
-      "landed_cost": "486730.72800000000",
-      "expected_retail": "632749.946400000000"
+      "landed_cost": "491369.507904000000",
+      "expected_retail": "638780.3602752000000"
     }
   },
   "ref_costs": {
     "협정세율": {
-      "taxable_value": "135440.000",
-      "customs": "18013.520000",
-      "liquor_tax": "110486.53440000",
-      "edu_tax": "33145.9603200000",
-      "vat": "29708.601472000000",
-      "total_tax": "191354.616192000000",
+      "taxable_value": "133758.4000",
+      "customs": "17789.8672000",
+      "liquor_tax": "109114.752384000",
+      "edu_tax": "32734.42571520000",
+      "vat": "29339.7445299200000",
+      "total_tax": "188978.7898291200000",
       "customs_rate": "0.133",
       "clearance_domestic": "0",
-      "landed_cost": "326794.616192000000",
-      "expected_retail": "424833.0010496000000"
+      "landed_cost": "322737.1898291200000",
+      "expected_retail": "419558.34677785600000"
     },
     "일반세율": {
-      "taxable_value": "135440.000",
-      "customs": "27088.0000",
-      "liquor_tax": "117020.160000",
-      "edu_tax": "35106.04800000",
-      "vat": "31465.4208000000",
-      "total_tax": "210679.6288000000",
+      "taxable_value": "133758.4000",
+      "customs": "26751.68000",
+      "liquor_tax": "115567.2576000",
+      "edu_tax": "34670.177280000",
+      "vat": "31074.75148800000",
+      "total_tax": "208063.86636800000",
       "customs_rate": "0.2",
       "clearance_domestic": "0",
-      "landed_cost": "346119.6288000000",
-      "expected_retail": "449955.51744000000"
+      "landed_cost": "341822.26636800000",
+      "expected_retail": "444368.946278400000"
     }
   },
   "sensitivity": {
     "협정세율": {
       "per_krw": "2.412836800",
-      "ten_pct_local": "2250.00",
-      "ten_pct_krw": "19046.25000",
-      "ten_pct_delta": "45955.49290200000000",
-      "clearance_per_krw": "1.0000000000000",
+      "ten_pct_local": "2300.00",
+      "ten_pct_krw": "19227.770000",
+      "ten_pct_delta": "46393.471037936000000",
+      "clearance_per_krw": "1.00000000000000",
       "clearance_example": "100000",
-      "clearance_delta": "100000.0000000000000"
+      "clearance_delta": "100000.00000000000000"
     },
     "일반세율": {
       "per_krw": "2.5555200",
-      "ten_pct_local": "2250.00",
-      "ten_pct_krw": "19046.25000",
-      "ten_pct_delta": "48673.072800000000",
-      "clearance_per_krw": "1.00000000000",
+      "ten_pct_local": "2300.00",
+      "ten_pct_krw": "19227.770000",
+      "ten_pct_delta": "49136.9507904000000",
+      "clearance_per_krw": "1.000000000000",
       "clearance_example": "100000",
-      "clearance_delta": "100000.00000000000"
+      "clearance_delta": "100000.000000000000"
     }
   },
   "trend": {
@@ -229,12 +438,46 @@
       "usd_prev_12m": 9020349,
       "months_available": 12,
       "unit_12m": 9.953861988556381,
-      "yoy_12m_pct": 18.684066436897282
+      "yoy_12m_pct": 18.684066436897282,
+      "periods": {
+        "12": {
+          "months": 12,
+          "from": "202511",
+          "to": "202610",
+          "prev_from": "202411",
+          "prev_to": "202510",
+          "usd": 10705717,
+          "usd_prev": 9020349,
+          "kg": 1075534,
+          "kg_prev": 1089186,
+          "unit": 9.953861988556381,
+          "unit_prev": 8.281734249246686,
+          "usd_pct": 18.684066436897282,
+          "kg_pct": -1.2534130993237191,
+          "unit_pct": 20.190550541534158
+        },
+        "3": {
+          "months": 3,
+          "from": "202608",
+          "to": "202610",
+          "prev_from": "202508",
+          "prev_to": "202510",
+          "usd": 2602266,
+          "usd_prev": 2132480,
+          "kg": 228638,
+          "kg_prev": 209826,
+          "unit": 11.38159885933222,
+          "unit_prev": 10.163087510604024,
+          "usd_pct": 22.030030762304918,
+          "kg_pct": 8.965523814970489,
+          "unit_pct": 11.989578437230008
+        }
+      }
     }
   },
   "trend_msg": "",
   "sample_mode": false,
-  "as_of": "2026-11-16",
+  "as_of": "2026-11-28",
   "pdf_engine": "html",
   "fta": {
     "verdict": "확인 필요",

@@ -14,7 +14,10 @@ CANDIDATE = ROOT / "inputs" / "candidate_whisky.json"
 
 
 def load_candidate():
-    return json.loads(CANDIDATE.read_text(encoding="utf-8"))
+    """손 계산·엑셀 검증을 한 1차 기준값(2026-10-27, 22,500엔)으로 고정한다. 입력 파일은 최종 리포트용으로 최신 가격이 들어 있다."""
+    d = json.loads(CANDIDATE.read_text(encoding="utf-8"))
+    d.update(local_price=22500, checked_at="2026-10-27")
+    return d
 
 
 def test_sample_run_creates_report(tmp_path):
@@ -110,15 +113,18 @@ def test_fx_sample_uses_latest_saved_week_for_any_currency():
     """저장 주간이 지난 뒤에도 키 없이 EUR 같은 통화가 동작한다(경고 표시)."""
     from datetime import date
     res = fx.get_fx("EUR", date(2027, 3, 1), sample=True, env={})
-    assert res["rate"] == Decimal("1492.96") and "다릅니다" in res["warning"]
+    assert res["rate"] == Decimal("1466.2") and "다릅니다" in res["warning"]  # 가장 최근 저장 주간(2026-11-22, 최종 리포트 생성 때 저장)
 
 
 def test_trade_series_skips_total_row_and_has_12_months():
     rows = trade.load_samples("2208309000", "JP")
     series = trade.build_series(rows)
     assert len(series["table"]) == 12
-    assert series["summary"]["last_month"] == "202609"
+    assert series["summary"]["last_month"] == "202610"  # 저장 응답 전체(최종 리포트 때 2026-10까지 추가 저장)
     assert all(x["ym"] != "-" for x in series["table"])
+    # 기준일에 맞는 24개월만 쓴다: 2026-10-27 기준이면 2026-09까지(중간 평가 재현과 같은 범위)
+    s, _ = trade.get_trend("2208309000", "JP", "202609", sample=True)
+    assert s["summary"]["last_month"] == "202609" and round(s["summary"]["periods"][12]["usd_pct"], 1) == 19.9
 
 
 def test_trade_live_without_key_explains_cause():
@@ -145,14 +151,14 @@ def test_brand_hints_find_type_hs_origin_without_type_word():
         "야마자키 12년": ("whisky", "2208309000", "JP"),
         "제임슨 스탠다드": ("whisky", "2208309000", "IE"),
         "샤또 마고 2015": ("wine", "2204219000", "FR"),
-        "카베르네 소비뇽 750ml": ("wine", "2204211000", "KR"),
-        "샤르도네 750ml": ("wine", "2204212000", "KR"),
+        "카베르네 소비뇽 750ml": ("wine", "2204211000", None),
+        "샤르도네 750ml": ("wine", "2204212000", None),
         "닷사이 23 720ml": ("sake", "2206002010", "JP"),
     }
     for name, (t, hs, origin) in cases.items():
         s = intake.suggest_product(name, "KR")
         assert (s["liquor_type"], s["hs_code"]) == (t, hs), name
-        assert s["origin_country"] == origin, (name, s["origin_country"])  # 품종은 원산지를 모르므로 구매국(KR) 그대로
+        assert s["origin_country"] == origin, (name, s["origin_country"])  # 품종은 원산지를 모르므로 미확인(구매국으로 채우지 않음)
     assert intake.suggest_product("글렌피딕 18년 스카치 위스키", "JP")["hs_code"] == "2208301000"
     assert intake.suggest_product("아무개 12년", "JP")["liquor_type"] is None  # 사전에 없으면 모름 -> 주종 선택 안내
 
@@ -167,7 +173,7 @@ def test_english_names_and_countries():
         "Jameson Irish Whiskey 1L 40% ABV": ("whisky", "2208309000", "IE", 1000, 40.0),
         "Dassai 23 Junmai Daiginjo 720ml": ("sake", "2206002010", "JP", 720, None),
         "Chateau Margaux 2015 Red Wine 750ml": ("wine", "2204211000", "FR", 750, None),
-        "Santa Rita Cabernet Sauvignon 0.75L": ("wine", "2204211000", "KR", 750, None),
+        "Santa Rita Cabernet Sauvignon 0.75L": ("wine", "2204211000", None, 750, None),
         "Kavalan Vinho Barrique Single Malt 700ml": ("whisky", "2208309000", "TW", 700, None),
     }
     for name, (t, hs, origin, vol, abv) in cases.items():
@@ -180,7 +186,7 @@ def test_english_names_and_countries():
                                   "Hennessy VSOP Cognac": ("brandy", "2208201000", "FR"),
                                   "Patron Silver Tequila 750ml": ("tequila", "2208907000", "MX"),
                                   "Moet Chandon Imperial Brut Champagne": ("wine", "2204100000", "FR"),
-                                  "서울 장수 막걸리 750ml": ("takju", "2206002030", "KR")}.items():
+                                  "서울 장수 막걸리 750ml": ("takju", "2206002030", None)}.items():  # 사전에 없는 원산지는 미확인
         s = intake.suggest_product(name, "KR")
         assert (s["liquor_type"], s["hs_code"], s["origin_country"], s["unsupported"]) == (t, hs, origin, None), (name, s)
     assert intake.suggest_product("참이슬 소주 360ml", "KR")["unsupported"] == "소주"  # 아직 지원하지 않는 주종
@@ -291,7 +297,7 @@ def test_cli_without_key_switches_to_sample_mode(tmp_path, monkeypatch, capsys):
     assert agent.main(["--input", str(CANDIDATE), "--out", str(tmp_path)]) == 0
     assert "샘플 모드" in capsys.readouterr().out
     r = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
-    assert r["sample_mode"] is True and r["trend"] is not None and r["position"] is not None
+    assert r["sample_mode"] is True and r["trend"] is not None and r["evidence"]["rows"]
 
 
 def test_live_failure_does_not_use_saved_data_and_explains_cause(monkeypatch, tmp_path):
@@ -391,7 +397,11 @@ def test_name_and_price_only_run(tmp_path):
     assert code == 0
     result = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
     assert result["input"]["info_confirmed"] is False  # --yes면 미확인 제안값으로 표시
-    assert agent.won(Decimal(result["costs"]["협정세율"]["landed_cost"])) == 457530
+    # 오늘 날짜 주간의 저장 환율로 계산한 값이 직접 계산과 같아야 한다(날짜에 따라 환율이 달라지므로 고정값 대신 다시 계산해 견준다)
+    rule = agent.tax.load_tax_rules()["whisky"]
+    again = agent.cost_scenario(Decimal("22500"), Decimal(str(result["fx"]["rate"])), rule, Decimal("0.133"),
+                                agent.load_assumptions(result["input"]), 700)["landed_cost"]
+    assert agent.won(Decimal(result["costs"]["협정세율"]["landed_cost"])) == agent.won(again)
 
 
 def test_beer_specific_tax_report_and_volume_required(tmp_path, capsys):
@@ -452,21 +462,64 @@ def test_pdf_falls_back_to_reportlab_without_browser(tmp_path, monkeypatch):
     assert (tmp_path / "report_yamazaki12.html").exists()
 
 
-def test_price_position_for_candidate():
-    """입력가를 달러/kg로 환산해 시장 평균 수입단가와 견준다(야마자키는 평균보다 훨씬 높음)."""
+def test_market_reads_value_volume_unit_price_together():
+    """중간 평가 보완: 24개월 자료로 수입액·물량·평균 단가를 함께 보고 최근 3개월도 전년 같은 기간과 비교한다.
+    교수 평가의 숫자(수입액 +19.9%, 물량 -4.3%, 평균 단가 +25.3%)와 같아야 한다."""
     r = agent.build_result(load_candidate(), sample=True)
-    p = r["position"]
-    assert p is not None
-    # 과세가격 189,623원 / USD 1,330.52 / (0.7L x (1 - 0.0013x43))kg
-    assert abs(p["cand_usd"] - 142.52) < 0.1
-    assert 210 < p["unit"] < 222
-    assert p["ratio"] > 10 and p["months_below"] == p["months_total"]
+    per = r["trend"]["summary"]["periods"]
+    assert [round(per[12][k], 1) for k in ("usd_pct", "kg_pct", "unit_pct")] == [19.9, -4.3, 25.3]
+    assert [round(per[3][k], 1) for k in ("usd_pct", "kg_pct", "unit_pct")] == [-3.0, -11.3, 9.4]
+    text = " ".join(trade.read_market(r["trend"]["summary"]))
+    assert "수요가 늘었다고 판단할 수 없다" in text and "구분할 수 없다" in text and "반대로 줄었다" in text
+    assert r["position"] is None  # 현지 소매가 ÷ 평균 수입단가 배수는 더 쓰지 않는다
 
 
-def test_price_position_skipped_without_volume():
+def test_unconfirmed_origin_is_not_replaced_by_purchase_country():
+    """원산지가 없으면 구매국으로 대신하지 않는다: FTA는 확인 필요(일반세율만), 수입 추이는 조회하지 않고 자료를 요청한다."""
     inp = load_candidate()
-    inp["volume_ml"] = None
-    assert agent.build_result(inp, sample=True)["position"] is None
+    inp.pop("origin_country")
+    inp.pop("sources", None)
+    r = agent.build_result(inp, sample=True)
+    assert r["fta"].verdict == "확인 필요" and list(r["rates"]) == ["일반세율"] and r["trend"] is None
+    assert "구매국으로 대신하지 않음" in r["trend_msg"]
+    ev = {row[0]: row for row in r["evidence"]["rows"]}
+    assert ev["원산지"][3] == "미확인" and ev["원산지증명서 발급 가능"][1] == "모름"
+    assert any(x.startswith("원산지:") for x in r["evidence"]["requests"])
+    import intake
+    s = intake.build_from_form({"name": "Some Unknown Red Wine 750ml", "price": "20", "country": "FR"})
+    assert s["origin_country"] is None and s["sources"]["origin_country"] is None
+
+
+def test_evidence_marks_documented_values_confirmed():
+    r = agent.build_result(load_candidate(), sample=True)
+    ev = {row[0]: row[3] for row in r["evidence"]["rows"]}
+    assert ev["원산지"] == "확인" and ev["용량"] == "확인" and ev["원산지증명서 발급 가능"] == "미확인"
+
+
+def test_competitors_and_purchase_condition_inverse(tmp_path):
+    """경쟁제품 CSV → 후보 용량 환산 중앙값 → 목표 이익률별 매입가 상한. 상한으로 다시 계산하면 도착 원가가 상한과 같다."""
+    csv_path = tmp_path / "c.csv"
+    csv_path.write_text("제품명,용량ml,유형,숙성연수,도수,판매채널,판매처,가격원,확인일,URL,비고\n"
+                        "A,700,싱글몰트,12,40,온라인몰,가게,150000,2026-11-28,,\n"
+                        "B,700,싱글몰트,12,40,온라인몰,가게,\"120,000\",2026-11-28,,\n"
+                        "C,350,싱글몰트,12,40,온라인몰,가게,55000,2026-11-28,,\n"
+                        "D,700,블렌디드,12,40,편의점,가게,90000,2026-11-28,,\n"
+                        "빈 줄,,,,,,,,,,\n", encoding="utf-8-sig")
+    inp = dict(load_candidate(), competitors_file=str(csv_path), product_type="싱글몰트")
+    r = agent.build_result(inp, sample=True)
+    c = r["competitors"]
+    assert c["n"] == 4 and c["n_used"] == 2 and c["ref"] == 135000  # C는 용량 다름, D는 유형·채널 다름 → 기준가에서 뺀다
+    assert "용량 다름(환산)" in c["rows"][2]["flags"] and abs(c["rows"][2]["per_cand"] - 110000) < 1
+    m = float(r["assumptions"]["retail_margin"])
+    for name, b in r["purchase"].items():
+        row = min(b["rows"], key=lambda x: abs(x["margin"] - m))
+        assert abs(row["landed_cap"] - 135000 / (1 + m)) < 0.01
+        again = agent.cost_scenario(agent.Decimal(str(row["price_max"])), r["fx"]["rate"], r["rule"], r["rates"][name],
+                                    r["assumptions"], inp["volume_ml"])["landed_cost"]
+        assert abs(float(again) - row["landed_cap"]) < 1
+    import report_html
+    doc = report_html.build_html(r)
+    assert "4장 · 경쟁제품과 매입 조건" in doc and "가정 시뮬레이션" in doc and "배에 해당" not in doc
 
 
 def test_trade_no_data_message():

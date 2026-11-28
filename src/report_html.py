@@ -252,7 +252,10 @@ def build_html(r: dict) -> str:
     tax_total = float(c["total_tax"])
     share = tax_total / landed * 100
     gap = (retail / dom - 1) * 100 if dom else None
-    origin = COUNTRY_NAMES.get(inp.get("origin_country", ""), inp.get("origin_country", ""))
+    origin = COUNTRY_NAMES.get(inp.get("origin_country") or "", inp.get("origin_country") or "")
+    origin_txt = f"{origin}산" if origin else "원산지 미확인"
+    comp, buy = r.get("competitors"), r.get("purchase")
+    ev = r.get("evidence") or {"rows": [], "requests": []}
     margin = float(asm["retail_margin"]) * 100
     liq_rate = float(rule.liquor_tax_rate) * 100
     edu_ratio = (float(rule.edu_tax_ratio) * 100 if rule.edu_tax_ratio is not None else (30 if liq_rate > 70 else 10))
@@ -264,23 +267,41 @@ def build_html(r: dict) -> str:
     diff_fta = float(gen_c["landed_cost"]) - landed if gen_c is not None and main == "협정세율" else None
     cust_share = float(c["customs"]) / tax_total * 100
     liq_share = float(c["liquor_tax"]) / tax_total * 100
-    # 쪽 구성: 표지, 요약, 1장, 2장, (3장 시장), (4장 국내가), 시사점·출처
-    total_pages = 5 + (1 if series else 0) + (1 if dom else 0)
+    # 쪽 구성: 표지, 요약, 제품 정보, 1장, 2장, (3장 시장), (4장 경쟁제품·매입 조건 또는 국내가), 시사점·출처
+    has4 = bool(comp or dom)
+    P_EV, P1, P2 = 3, 4, 5
+    P3 = 6 if series else None
+    P4 = (P3 or P2) + 1 if has4 else None
+    total_pages = 6 + (1 if series else 0) + (1 if has4 else 0)
 
     def foot(n):
         return (f'<div class="grow"></div><div class="pagefoot"><span>수입 후보 원가·시장 리포트 · {e(short)} · {e(today)}</span>'
                 f'<span class="num">{n} / {total_pages}</span></div>')
 
+    # 검토할 만한 매입 조건(가정 시뮬레이션): 사용자가 정한 목표 이익률 줄을 대표로 쓴다
+    def fmt_local(x):  # 상한값이라 올림하면 실제보다 높게 보이므로 내림한다
+        import math
+        return f"{math.floor(x):,}" if x >= 100 else f"{math.floor(x * 100) / 100:,.2f}"
+    bmain = None
+    if comp and buy and main in buy:
+        brows = buy[main]["rows"]
+        bmain = min(brows, key=lambda x: abs(x["margin"] - float(asm["retail_margin"])))
+
     # 표지 -----------------------------------------------------------------
-    if dom:
+    if bmain and bmain["price_max"]:
+        title = f"{short}, 매입가 상한 {fmt_local(bmain['price_max'])}{cur}"  # 제목 40자 이내(스킬 규칙). 가정임은 부제·결론에 적는다
+    elif bmain:
+        title = f"{short}, 경쟁제품 가격으로는 목표 이익 확보 어려움(가정)"
+    elif dom:
         verdict_word = "열위" if retail > dom else "우위"
         title = f"{short}, 국내 판매가 대비 원가 {verdict_word}"
     else:
         title = f"{short}의 도착 원가와 FTA 판정"
-    sub = (f"소규모 주류 수입사 상품 기획 담당자 대상 · 견적 전 후보 검토용 참고 원가 · {origin}산 {rule.name_ko} · 입력가 "
-           f"{price_s}{cur} 기준")
+    sub = (f"소규모 주류 수입사 상품 기획 담당자 대상 · 견적 전 후보 검토용 참고 원가 · {origin_txt} {rule.name_ko} · 입력가 "
+           f"{price_s}{cur}({kind}) 기준"
+           + (f" · 매입가 상한은 국내 경쟁제품 가격과 목표 이익률 {bmain['margin'] * 100:g}%로 역산한 가정 시뮬레이션" if bmain else ""))
     facts = [("제품", pname), ("주종 · 품목 코드", f"{rule.name_ko} · {inp.get('hs_code') or '-'}"),
-             ("원산지 · 구매국", f"{origin or '-'} · {COUNTRY_NAMES.get(inp['purchase_country'], inp['purchase_country'])}"),
+             ("원산지 · 구매국", f"{origin or '미확인'} · {COUNTRY_NAMES.get(inp['purchase_country'], inp['purchase_country'])}"),
              ("입력가 · 가격 종류", f"{price_s} {cur} · {kind}"),
              ("과세환율", f"{cur} 1단위 {fxi['rate']}원"), ("환율 적용 주간", f"{fxi['week_start']}~{fxi['week_end']}"),
              ("적용 관세율", " / ".join(f"{n} {float(rates[n]) * 100:g}%" for n in names)), ("FTA 판정", v.verdict)]
@@ -291,7 +312,15 @@ def build_html(r: dict) -> str:
 <p class="meta">작성 {e(today)} · 작성자 {e(author())} · 자료 출처: 관세청 관세환율정보, 품목번호별 관세율표, 품목별 국가별 수출입실적</p></section>"""
 
     # 요약에 들어갈 문장과 숫자 -------------------------------------------------
-    if dom:
+    if bmain:
+        gap_b = bmain["vs_now_pct"]
+        concl = (f"[가정 시뮬레이션] 국내 경쟁제품 {comp['n_used']}개의 중앙값 {w(comp['ref'])}원에 팔면서 목표 이익률 {bmain['margin'] * 100:g}%를 남기려면, "
+                 f"{main} 기준 현지 매입가가 "
+                 + (f"{fmt_local(bmain['price_max'])}{cur} 이하여야 한다. 지금 입력가 {price_s}{cur}({kind})는 이 상한보다 "
+                    f"{abs(gap_b):.0f}% {'높아 그대로는 검토 대상이 아니다' if gap_b < 0 else '낮아 검토할 만하다'}."
+                    if bmain["price_max"] else "0 이하가 되어 이 가격대에서는 목표 이익을 남길 수 없다.")
+                 + " 운임·보험료·통관비는 0원으로 가정했다.")
+    elif dom:
         concl = (f"{eun(short)} 입력가 {price_s}{cur} 기준 도착 원가가 {w(landed)}원이고 예상 소비자가 {w(retail)}원이 국내 판매가 "
                  f"{w(dom)}원보다 {abs(gap):.1f}% {'높아' if gap > 0 else '낮아'}, "
                  + ("입력가로는 국내 판매가와 경쟁하기 어렵다." if gap > 0 else "마진을 더 확보할 여지가 있다."))
@@ -300,19 +329,29 @@ def build_html(r: dict) -> str:
     k1_cmp = (f"일반세율 원가 {w(gen_c['landed_cost'])}원 대비 {w(diff_fta)}원 낮음" if diff_fta is not None and diff_fta > 0
               else f"과세가격 {w(c['taxable_value'])}원 대비 세금 {w(tax_total)}원 가산")
     k1_txt = f"{main} 적용 도착 원가는 과세가격에 세금 {w(tax_total)}원이 더해진 금액이다."
-    if dom:
+    if bmain:
+        k2_big = f"{fmt_local(bmain['price_max'])}{cur}" if bmain["price_max"] else "확보 불가"
+        k2_cmp = f"현지 매입가 상한, 목표 이익률 {bmain['margin'] * 100:g}%, 경쟁제품 중앙값 {w(comp['ref'])}원"
+        k2_txt = "운임·보험료·통관비 0원과 단순 마진 모델을 가정한 시뮬레이션이며 견적을 받으면 상한이 낮아진다."
+    elif dom:
         k2_big, k2_cmp = pct(gap, 1, True), f"국내 판매가 {w(dom)}원 대비 예상 소비자가 {w(retail)}원"
         k2_txt = f"마진율 {margin_text(asm)}을 붙인 예상 소비자가가 국내 판매가를 {'웃돈다' if gap > 0 else '밑돈다'}."
     else:
         k2_big, k2_cmp = pct(share, 1), f"도착 원가 {w(landed)}원 대비 세금 비중"
         k2_txt = f"주세와 교육세가 세금 {w(tax_total)}원의 {(float(c['liquor_tax']) + float(c['edu_tax'])) / tax_total * 100:.0f}%를 차지한다."
-    if series:
+    if series and (series["summary"].get("periods") or {}).get(12):
+        p12 = series["summary"]["periods"][12]
+        p3m = series["summary"]["periods"].get(3)
+        k3_big = f"수입액 {p12['usd_pct']:+.1f}%"
+        k3_cmp = f"최근 12개월 전년 대비, 물량 {p12['kg_pct']:+.1f}% · 평균 단가 {p12['unit_pct']:+.1f}%"
+        k3_txt = (f"최근 3개월은 수입액 {p3m['usd_pct']:+.1f}%, 물량 {p3m['kg_pct']:+.1f}%다. " if p3m else "") + "수입액만으로 수요 증가를 판단하지 않는다."
+    elif series:
         s = series["summary"]
         yoy = s["yoy_12m_pct"]
         k3_big = f"{s['usd_12m'] / 1e6:.1f}백만 달러"
         k3_cmp = (f"직전 12개월 {s['usd_prev_12m'] / 1e6:.1f}백만 달러 대비 {yoy:+.1f}%" if yoy is not None
                   else (f"최근 12개월 평균 단가 {s['unit_12m']:.2f}달러/kg" if s["unit_12m"] else f"최근월 {s['last_month']} 기준"))
-        k3_txt = f"{origin}산 동일 품목의 최근 12개월 수입액이다."
+        k3_txt = f"{origin_txt} 동일 품목의 최근 12개월 수입액이다."
     else:
         k3_big, k3_cmp = f"{fxi['rate']}원", f"관세청 과세환율 {inp['currency']} 1단위, 적용 주간 {fxi['week_start']}~{fxi['week_end']}"
         k3_txt = "시장 추이는 자료를 받지 못해 환율만 제시한다."
@@ -363,7 +402,7 @@ def build_html(r: dict) -> str:
 <p class="source">출처: 관세청 관세환율정보(적용 주간 {e(fxi['week_start'])}~{e(fxi['week_end'])}), 관세청 품목번호별 관세율표 2026, 주세법 제8조, 교육세법 제5조 (계산: 본 에이전트)</p></figure>
 <div><h3>세금 구성</h3>{paragraphs(para1)}</div></div>
 <figure><figcaption>세율 구분별 원가 분해표 (단위: 원)</figcaption>{tbl(head, rows1, hl=len(rows1) - 1)}
-<p class="source">출처: 본 에이전트 계산. 통관·국내운송비는 가정값 {w(asm['clearance_domestic_krw'])}원이다.</p></figure>{foot(3)}</section>"""
+<p class="source">출처: 본 에이전트 계산. 통관·국내운송비는 가정값 {w(asm['clearance_domestic_krw'])}원이다.</p></figure>{foot(P1)}</section>"""
 
     # 2장 FTA ---------------------------------------------------------------
     if v.verdict == "적용 가능":
@@ -380,9 +419,11 @@ def build_html(r: dict) -> str:
                + f"다만 협정세율은 원산지증명서와 직접 운송 요건을 갖춘 경우에만 적용된다. ")
     else:
         p2a = "이 품목은 규칙표에서 협정세율을 찾지 못해 일반세율을 적용했다. "
-    p2b = (f"원산지 국가 생산 여부 응답은 「{inp.get('made_in_origin', '모름')}」, 원산지증명서 발급 가능 여부 응답은 「{inp.get('has_certificate', '모름')}」이다. "
-           + (f"구매국 {inp['purchase_country']}과 원산지 {inp.get('origin_country')}이 다르면 경유 구매로 보아 협정세율이 배제될 수 있다." if inp.get("origin_country") != inp["purchase_country"]
-              else "구매국과 원산지가 같아 경유 구매 문제는 없다."))
+    p2b = (f"원산지 국가 생산 여부 응답은 「{inp.get('made_in_origin') or '모름'}」, 원산지증명서 발급 가능 여부 응답은 「{inp.get('has_certificate') or '모름'}」이다. "
+           "확인되지 않은 응답은 추정하지 않고 「모름」으로 두었다. "
+           + ("원산지가 확인되지 않아 경유 구매 여부도 판단하지 않았다." if not inp.get("origin_country")
+              else (f"구매국 {inp['purchase_country']}과 원산지 {inp.get('origin_country')}이 달라 경유 구매로 보아 협정세율이 배제될 수 있다."
+                    if inp.get("origin_country") != inp["purchase_country"] else "구매국과 원산지가 같아 경유 구매 문제는 없다.")))
     levels = [["적용 가능", "협정·품목 있음, 원산지 일치, 생산 「예」, 증명서 「예」", "협정세율, 필요 서류 안내"],
               ["확인 필요", "증명서 「모름」, 경유 구매, 규칙표에 없음", "협정·일반 두 원가 병기"],
               ["적용 불가", "협정 없음, 대상 품목 아님, 증명서 「아니오」", "일반세율"]]
@@ -404,59 +445,85 @@ def build_html(r: dict) -> str:
 <figure><figcaption>FTA 3단계 판정 기준 (현재 판정 강조)</figcaption>{tbl(["판정", "조건", "원가 처리"], levels, hl=hl2, num_from=9)}
 <p class="source">출처: 관세청 품목번호별 관세율표 2026(공공데이터포털 15051179), YES FTA 포털. {e(v.disclaimer)}</p></figure>
 <div class="cols2" style="margin-top:5mm"><div><h3>적용 세율</h3><p>{e(p2a)}</p></div><div><h3>응답과 경유 구매</h3><p>{e(p2b)}</p></div></div>
-{('<p><b>필요 서류</b> ' + e(v.documents) + '</p>') if v.documents else ''}{cost_bars}{foot(4)}</section>"""
+{('<p><b>필요 서류</b> ' + e(v.documents) + '</p>') if v.documents else ''}{cost_bars}{foot(P2)}</section>"""
 
-    # 3장 시장 ---------------------------------------------------------------
+    # 3장 시장: 수입액·물량·평균 단가를 함께, 최근 12개월과 최근 3개월을 전년 같은 기간과 비교 ---------
     sec3, t3 = "", ""
     if series:
+        import trade
         s, t = series["summary"], series["table"]
-        yoy = s["yoy_12m_pct"]
-        word = "확대" if (yoy or 0) >= 0 else "축소"
-        t3 = f"{origin}산 {rule.name_ko} 수입액, 직전 12개월 대비 {abs(yoy):.1f}% {word}" if yoy is not None else f"{origin}산 {rule.name_ko}의 최근 12개월 수입 추이"
-        peaks = [x for x in t if x["usd"]]
+        per = s.get("periods") or {}
+        p12, p3m = per.get(12), per.get(3)
         last = t[-1]
-        p3 = (f"최근 12개월 {origin}산 수입액은 {s['usd_12m']:,} 달러로 직전 12개월 {s['usd_prev_12m']:,} 달러보다 {abs(yoy):.1f}% {'늘었다' if yoy >= 0 else '줄었다'}. "
-              if yoy is not None else f"최근 12개월 {origin}산 수입액은 {s['usd_12m']:,} 달러다. ")
-        if peaks:  # 수입액이 모두 0인 경우에도 멈추지 않게 한다
-            peak = max(peaks, key=lambda x: x["usd"])
-            p3 += (f"월별 최대는 {peak['ym'][:4]}.{peak['ym'][4:]}의 {peak['usd']:,} 달러이고 최근월 {last['ym'][:4]}.{last['ym'][4:]}의 "
-                   f"수입액은 {(last['usd'] or 0):,} 달러였다. ")
-        if s["unit_12m"]:
-            p3 += (f"또한 평균 단가는 {s['unit_12m']:.2f}달러/kg"
-                   + (f"이며 최근월은 {last['unit_usd_per_kg']:.2f}달러/kg이다. " if last["unit_usd_per_kg"] else "이다. ")
-                   + "이 단가는 품목 전체 평균이어서 병당 가격과는 근사 비교만 가능하다.")
-        pos = r.get("position")
-        p3b = ""
-        if not pos and not inp.get("volume_ml"):
-            p3b = "용량 정보가 없어 후보의 가격 위치는 계산하지 않았다."
-        if pos:
-            rel = "높은" if pos["ratio"] >= 1 else "낮은"
-            p3b = (f"후보의 입력가를 달러로 환산하면 약 {pos['unit']:,.0f}달러/kg로, 최근 12개월 평균 수입단가 {s['unit_12m']:.2f}달러/kg의 "
-                   f"{pos['ratio']:.1f}배에 해당한다. 월별 단가 {pos['months_total']}개 가운데 {pos['months_below']}개보다 {rel} 수준이며 "
-                   f"월별 최고 {pos['month_max']:.2f}달러/kg과 최저 {pos['month_min']:.2f}달러/kg의 범위 "
-                   f"{'안에 있다' if pos['month_min'] <= pos['unit'] <= pos['month_max'] else '밖에 있다'}. "
-                   "이 평균에는 저가 제품이 함께 들어 있어서 프리미엄 제품은 높게 나온다. "
-                   f"순중량은 용량과 도수({pos['net_kg']:.2f}kg{', 도수는 기본값 가정' if pos['abv_assumed'] else ''})로 추정한 근사값이다.")
-        stats = [("최근 12개월 수입액", f"{s['usd_12m'] / 1e6:.1f}백만 달러" if s["usd_12m"] >= 1e6 else f"{s['usd_12m']:,} 달러",
-                  f"직전 12개월 대비 {yoy:+.1f}%" if yoy is not None else f"최근월 {last['ym'][:4]}.{last['ym'][4:]}")]
-        if s["unit_12m"]:
-            stats.append(("평균 수입단가", f"{s['unit_12m']:.2f}달러/kg", "최근 12개월, 수입액 ÷ 중량"))
-        if pos:
-            stats.append(("후보 환산 단가(근사)", f"평균의 {pos['ratio']:.1f}배", f"약 {pos['unit']:,.0f}달러/kg, 입력가 기준"))
+        if p12:
+            drive = "평균 단가 상승이 이끈" if p12["usd_pct"] > 0 and p12["unit_pct"] > p12["kg_pct"] else ("물량 증가가 이끈" if p12["usd_pct"] > 0 else "")
+            t3 = (f"{origin_txt} {rule.name_ko} 수입액 {p12['usd_pct']:+.1f}%는 {drive} 증가" if drive
+                  else f"{origin_txt} {rule.name_ko} 수입액 {p12['usd_pct']:+.1f}%, 물량 {p12['kg_pct']:+.1f}%")
+        else:
+            t3 = f"{origin_txt} {rule.name_ko}의 최근 수입 추이"
+        reading = trade.read_market(s) or ["24개월치 자료가 모두 있지 않아 전년 같은 기간과 비교하지 않았다."]
+
+        def prow(p, label):
+            fmt = lambda a, b: f"{a / 1e6:.2f}백만" if max(a, b) >= 1e6 else f"{a:,.0f}"  # noqa: E731
+            return [f"{label} ({p['from'][2:4]}.{p['from'][4:]}~{p['to'][2:4]}.{p['to'][4:]})",
+                    f"{fmt(p['usd'], p['usd_prev'])} / {fmt(p['usd_prev'], p['usd'])}", pct(p["usd_pct"], 1, True),
+                    f"{p['kg']:,.0f} / {p['kg_prev']:,.0f}", pct(p["kg_pct"], 1, True),
+                    f"{p['unit']:.2f} / {p['unit_prev']:.2f}", pct(p["unit_pct"], 1, True)]
+        prows = [prow(p, lab) for p, lab in ((p12, "최근 12개월"), (p3m, "최근 3개월")) if p]
+        stats = []
+        if p12:
+            stats += [("수입액(최근 12개월)", pct(p12["usd_pct"], 1, True), "전년 같은 기간 대비"),
+                      ("물량(최근 12개월)", pct(p12["kg_pct"], 1, True), "수입 중량 기준"),
+                      ("평균 단가(최근 12개월)", pct(p12["unit_pct"], 1, True), f"{p12['unit']:.2f}달러/kg")]
+        if p3m:
+            stats.append(("수입액(최근 3개월)", pct(p3m["usd_pct"], 1, True), f"물량 {p3m['kg_pct']:+.1f}%, 단가 {p3m['unit_pct']:+.1f}%"))
         stat_html = "".join(f'<div class="stat"><small>{e(a)}</small><b class="num">{e(b)}</b><span>{e(cc)}</span></div>' for a, b, cc in stats)
-        rows3 = [[f"{x['ym'][:4]}.{x['ym'][4:]}", f"{x['usd']:,}" if x["usd"] is not None else "자료 없음",
-                  f"{x['kg']:,}" if x["kg"] is not None else "-", f"{x['unit_usd_per_kg']:.2f}" if x["unit_usd_per_kg"] else "-",
-                  pct(x["yoy_pct"], 1, True) if x["yoy_pct"] is not None else "-"] for x in t]
-        text3 = (f'<div class="cols2"><div><h3>수입 추이</h3><p>{e(p3.strip())}</p></div><div><h3>후보의 가격 위치</h3><p>{e(p3b)}</p></div></div>'
-                 if p3b else f'<h3>수입 추이</h3><p>{e(p3.strip())}</p>')
         sec3 = f"""<section class="page fit"><p class="eyebrow">3장 · 시장</p><h2>{e(t3)}</h2>
-<p class="lead">HS {e(inp.get('hs_code', ''))} 품목의 {origin}산 수입 실적이며 최근월은 {last['ym'][:4]}.{last['ym'][4:]}이다.</p>
-<div class="split" style="grid-template-columns:1.55fr 1fr"><figure><figcaption>월별 수입액 (단위: 달러, 최근 12개월)</figcaption>{svg_months(t)}
+<p class="lead">HS {e(inp.get('hs_code', ''))} 품목의 {origin_txt} 수입 실적 24개월로 수입액·물량·평균 단가를 함께 보고, 최근 12개월과 최근 3개월을 각각 전년 같은 기간과 비교했다.</p>
+<div class="split" style="grid-template-columns:1.55fr 1fr"><figure><figcaption>월별 수입액 (단위: 달러, 최근 12개월, 최근월 {last['ym'][:4]}.{last['ym'][4:]})</figcaption>{svg_months(t)}
 <p class="source">출처: 관세청 품목별 국가별 수출입실적(공공데이터포털 15100475), 조회 {e(today)}</p></figure>
 <div class="stats">{stat_html}</div></div>
-{text3}
-<figure><figcaption>월별 수입 실적 (단위: 달러, kg, 달러/kg)</figcaption>{tbl(["월", "수입액", "중량(kg)", "단가", "전년 동월 대비"], rows3, cls="compact")}
-<p class="source">출처: 위와 같음. 단가는 수입액을 중량으로 나눈 값이다.</p></figure>{foot(5)}</section>"""
+<figure><figcaption>기간별 전년 같은 기간 비교 (수입액 달러, 물량 kg, 평균 단가 달러/kg · 「이번 / 전년」)</figcaption>{tbl(["기간", "수입액", "증감", "물량", "증감", "평균 단가", "증감"], prows, cls="compact")}
+<p class="source">출처: 위와 같음. 평균 단가는 기간 수입액을 기간 중량으로 나눈 값이다.</p></figure>
+<h3>읽는 법</h3>{paragraphs(' '.join(reading), first=1)}
+<p class="refs">평균 수입단가는 품목 전체(여러 제품)의 평균이라 개별 후보의 병당 가격과 견주지 않았다. 후보의 가격 경쟁력은 4장의 국내 경쟁제품 가격으로 판단한다.</p>{foot(P3)}</section>"""
+
+    # 4장 국내 경쟁제품과 검토할 만한 매입 조건(가정 시뮬레이션) ------------------------------
+    sec4c, t4c = "", ""
+    if comp:
+        dates = {x["checked"] for x in comp["rows"]}
+        one_date = len(dates) == 1 and next(iter(dates))  # 확인일이 모두 같으면 표 제목에 한 번만 적어 표를 좁힌다
+        crow = [[x["name"][:26], f"{x['volume_ml']:,.0f}ml", x["type"] or "-", x["aged"] or "-", x["shop"] or x["channel"] or "-",
+                 f"{w(x['price'])}", f"{w(x['per_cand'])}"] + ([] if one_date else [x["checked"] or "-"])
+                + [", ".join(x["flags"]) or "비교 가능"] for x in comp["rows"]]
+        chead = ["제품", "용량", "유형", "숙성", "판매처", "판매가", "환산가"] + ([] if one_date else ["확인일"]) + ["비교 조건"]
+        bhead = ["목표 이익률", "도착 원가 상한(원)"] + [f"{n} 매입가 상한({cur})" for n in buy]
+        brows = []
+        for i, m_row in enumerate(next(iter(buy.values()))["rows"]):
+            brows.append([f"{m_row['margin'] * 100:g}%", w(m_row["landed_cap"])]
+                         + [(fmt_local(buy[n]["rows"][i]["price_max"]) + (f" ({buy[n]['rows'][i]['vs_now_pct']:+.0f}%)" if buy[n]["rows"][i]["vs_now_pct"] is not None else ""))
+                            if buy[n]["rows"][i]["price_max"] else "확보 불가" for n in buy])
+        hl_b = next((i for i, x in enumerate(next(iter(buy.values()))["rows"]) if bmain and x["margin"] == bmain["margin"]), None)
+        t4c = ((f"목표 이익 {bmain['margin'] * 100:g}%에는 현지 매입가 {fmt_local(bmain['price_max'])}{cur} 이하 필요(가정)"
+                if (bmain["vs_now_pct"] or 0) < 0 else
+                f"현지 매입가 {fmt_local(bmain['price_max'])}{cur} 이하면 목표 이익 {bmain['margin'] * 100:g}% 확보(가정)")
+               if bmain and bmain["price_max"] else "국내 경쟁제품 가격으로는 목표 이익 확보 어려움(가정)")
+        bm_now = buy[main]
+        p4c = (f"국내 경쟁제품 {comp['n']}개({e(comp['channel']) or '판매채널 미기재'}) 가운데 비교 조건이 맞는 {comp['n_used']}개의 후보 용량 환산가 중앙값은 "
+               f"{w(comp['ref'])}원이고 범위는 {w(comp['min'])}~{w(comp['max'])}원이다. "
+               + ("" if comp["enough"] else "비교 가능한 제품이 3개보다 적어 기준가로 쓰기에는 부족하다. ")
+               + f"지금 입력가 {price_s}{cur}로 들여오면 {main} 도착 원가는 {w(bm_now['landed_now'])}원으로, 중앙값에 팔 때 남는 이익률은 {bm_now['margin_now'] * 100:.0f}%다. "
+               f"현지 매입가가 1{cur} 오르면 도착 원가는 약 {bm_now['per_local']:,.1f}원 오른다.")
+        p4d = (f"이 계산은 가정 시뮬레이션이다. 입력가는 현지 {kind}이고 실제 매입가(수출자 견적)가 아니다. 운임·보험료·통관비는 0원으로 두었으며, "
+               f"견적을 받으면 그만큼 도착 원가 상한에서 빠져 매입가 상한이 낮아진다(운임·보험료는 원화 1원당 도착 원가 {float(r['sensitivity'][main]['per_krw']):.2f}원). "
+               "판매가는 도착 원가 × (1 + 이익률)의 단순 모델로, 유통 단계별 마진과 판매 수수료는 반영하지 않았다.")
+        sec4c = f"""<section class="page fit"><p class="eyebrow">4장 · 경쟁제품과 매입 조건</p><h2>{e(t4c)}</h2>
+<p class="lead">비교 가능한 국내 경쟁제품의 판매가를 목표 판매가로 두고, 목표 이익률을 남길 수 있는 현지 매입가의 상한을 거꾸로 계산했다(가정 시뮬레이션).</p>
+<figure><figcaption>국내 경쟁제품 판매가 (단위: 원, {e(comp['channel'] or '판매채널 미기재')}, 후보 용량 {int(inp.get('volume_ml') or 0):,}ml로 환산{', 확인 ' + e(one_date) if one_date else ''})</figcaption>{tbl(chead, crow, num_from=5, cls="compact")}
+<p class="source">출처: 판매처 화면을 사람이 확인해 inputs 폴더의 경쟁제품 표에 기록(URL은 출처·방법 쪽). 현지 소매가와 품목 평균 수입단가의 배수는 가격 경쟁력 근거로 쓰지 않았다.</p></figure>
+<figure><figcaption>목표 이익률별 현지 매입가 상한 (경쟁제품 중앙값 {w(comp['ref'])}원 기준, 괄호는 지금 입력가 대비)</figcaption>{tbl(bhead, brows, hl=hl_b, num_from=1)}
+<p class="source">출처: 본 에이전트 계산(같은 과세환율·세율로 현지가만 바꿔 도착 원가를 다시 계산해 역산).</p></figure>
+<div class="cols2"><div><h3>결과</h3><p>{e(p4c)}</p></div><div><h3>가정과 한계</h3><p>{e(p4d)}</p></div></div>{foot(P4)}</section>"""
 
     # 4장 국내가 비교 ----------------------------------------------------------
     sec4, t4 = "", ""
@@ -488,11 +555,31 @@ def build_html(r: dict) -> str:
 <div class="stats">{stat4_html}</div></div>
 <h3>격차의 원인</h3>{paragraphs(p4, first=2 if rc and main in rc else 1)}
 <figure style="margin-top:4mm"><figcaption>입력가 종류별 도착 원가 (단위: 원)</figcaption>{tbl(["입력가 기준"] + [f"{n} 도착 원가" for n in names], rows4)}
-<p class="source">출처: 본 에이전트 계산. 일본 판매처 가격과 제조사 희망소매가는 출처·방법 쪽에 있다.</p></figure>{foot(total_pages - 1)}</section>"""
+<p class="source">출처: 본 에이전트 계산. 일본 판매처 가격과 제조사 희망소매가는 출처·방법 쪽에 있다.</p></figure>{foot(P4)}</section>"""
+    if comp:  # 경쟁제품을 조사했으면 국내 판매가 1건 비교 대신 경쟁제품·매입 조건 장을 쓴다
+        sec4, t4 = sec4c, t4c
+
+    # 제품 정보와 근거, 추가로 필요한 자료 ------------------------------------------------
+    n_conf = sum(1 for x in ev["rows"] if x[3] == "확인")
+    t_ev = f"제품 정보 {len(ev['rows'])}개 중 {n_conf}개 근거 확인, 추가 자료 {len(ev['requests'])}건 필요" if ev["rows"] else "제품 정보와 근거"
+    ev_rows = [[a, b, c_, d] for a, b, c_, d in ev["rows"]]
+    hl_ev = None
+    sec_ev = f"""<section class="page fit"><p class="eyebrow">제품 정보 확인</p><h2>{e(t_ev)}</h2>
+<p class="lead">원가와 FTA 판정에 쓰는 제품 정보를 값·근거·상태로 정리했다. 근거가 없는 값은 추정하지 않고 「미확인」으로 두며, 원산지를 모르면 구매국으로 대신하지 않는다.</p>
+<figure><figcaption>제품 정보와 근거 (상태: 확인 = 문서 근거 있음, 입력값 = 근거 자료 미기재, 추정 = 자동 제안, 미확인 = 정보 없음)</figcaption>{tbl(["항목", "값", "근거", "상태"], ev_rows, hl=hl_ev, num_from=9)}
+<p class="source">출처: 사용자 입력과 제품 자료. 근거 문서는 출처·방법 쪽 자료 목록에 있다.</p></figure>
+<h3>판단 전에 받아야 할 자료</h3>
+<ol class="implication">{''.join('<li>' + e(x) + '</li>' for x in ev['requests'][:7]) or '<li>추가로 필요한 자료가 없다.</li>'}</ol>
+<div class="note"><p><b>처리 원칙.</b> 원산지가 확인되지 않으면 FTA 협정세율을 쓰지 않고 일반세율로만 계산하며 원산지별 수입 추이도 조회하지 않는다. 원산지증명서처럼 거래처에 확인해야 하는 정보는 「모름」으로 두고 협정·일반 두 원가를 함께 보여 준다.</p></div>{foot(P_EV)}</section>"""
 
     # 시사점 -----------------------------------------------------------------
     todo = []
-    if dom and gap > 0:
+    if bmain:
+        todo.append(f"수출자에게 견적을 받을 때 {main} 기준 현지 매입가 {fmt_local(bmain['price_max']) + cur if bmain['price_max'] else '상한'} 이하가 가능한지 먼저 묻고, "
+                    "받은 견적가와 운임을 넣어 다시 계산할 필요가 있다(4장은 가정 시뮬레이션).")
+    if ev["requests"]:
+        todo.append(f"제품 정보 쪽(3쪽)의 추가 자료 {len(ev['requests'])}건을 받아 미확인·추정 값을 확정해야 한다.")
+    if dom and gap > 0 and not comp:
         todo.append("더 낮은 구매 가격을 찾을 수 있는지 확인한 뒤 같은 계산에 넣어 채산을 다시 판단할 필요가 있다.")
     todo.append("견적을 받을 후보로 정하면 운임·보험료·통관비를 포워더·관세사 견적으로 확인하고, 요약 쪽의 민감도로 도착 원가를 보정할 필요가 있다.")
     if v.verdict != "적용 가능":
@@ -515,8 +602,14 @@ def build_html(r: dict) -> str:
         refs.append(f"현지 판매처 가격: {inp['price_source_url']} (확인 {inp.get('checked_at', today)}).")
     if inp.get("manufacturer_price_url"):
         refs.append(f"제조사 희망소매가: {inp['manufacturer_price_url']}.")
-    if inp.get("domestic_price_url"):
+    if inp.get("domestic_price_url") and not comp:
         refs.append(f"국내 판매가: {inp['domestic_price_url']} (확인 {inp.get('checked_at', today)}).")
+    if inp.get("product_info_url"):
+        refs.append(f"제품 자료: {inp['product_info_url']}.")
+    if comp:  # 경쟁제품 URL은 표·근거표에 하나씩 있으므로 자료 목록에는 한 줄로 묶는다
+        n_url = sum(1 for x in comp["rows"] if x.get("url"))
+        refs.append(f"국내 경쟁제품 판매가: {comp['channel'] or '판매처'} 상품 페이지 {n_url}건(제품별 URL은 {inp.get('competitors_file') or '경쟁제품 표'}와 facts.csv), "
+                    f"확인 {comp['checked'] or '-'}.")
     in_rows = [["제품", pname], ["주종 / HS 코드", f"{rule.name_ko} / {inp.get('hs_code', '-')}"],
                ["용량 / 도수", f"{inp.get('volume_ml') or '-'}ml / " + (f"{float(inp['abv_percent']):g}" if inp.get('abv_percent') else "-") + "%"],
                ["입력가 / 가격 종류 / 구매국", f"{price_s} {cur} / {kind} / {inp['purchase_country']}"],
@@ -532,11 +625,11 @@ def build_html(r: dict) -> str:
 <h3>자료 목록</h3><ol class="refs">{''.join('<li>' + e(x) + '</li>' for x in refs)}</ol>{foot(total_pages)}</section>"""
 
     # 요약(2쪽): 뒤 장의 제목이 정해진 뒤에 만든다 ---------------------------------
-    toc = [("1장 · 원가", t1, 3), ("2장 · FTA", t2, 4)]
+    toc = [("제품 정보", t_ev, P_EV), ("1장 · 원가", t1, P1), ("2장 · FTA", t2, P2)]
     if series:
-        toc.append(("3장 · 시장", t3, 5))
-    if dom:
-        toc.append(("4장 · 국내가", t4, total_pages - 1))
+        toc.append(("3장 · 시장", t3, P3))
+    if has4:
+        toc.append(("4장 · 경쟁제품" if comp else "4장 · 국내가", t4, P4))
     toc.append(("시사점", t5, total_pages))
     summary = f"""<section class="page fit"><p class="eyebrow">요약</p><h2>입력가 기준 채산 판단의 세 가지 근거</h2>
 <p class="concl"><b>결론</b>{e(concl)}</p><div class="keys">
@@ -547,7 +640,7 @@ def build_html(r: dict) -> str:
 {note}
 {sens_block}{foot(2)}</section>"""
 
-    body = cover + summary + sec1 + sec2 + sec3 + sec4 + sec6
+    body = cover + summary + sec_ev + sec1 + sec2 + sec3 + sec4 + sec6
     return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f"<title>{e(title)}</title><style>{CSS}</style></head><body>{body}</body></html>")
 
@@ -613,13 +706,26 @@ def facts_rows(r: dict):
         rows.append([f"도착 원가({n})", w(c["landed_cost"]), "본 에이전트 계산", r["as_of"]])
     if inp.get("domestic_price"):
         rows.append(["국내 판매가", str(inp["domestic_price"]), inp.get("domestic_price_url") or "사용자 입력", inp.get("checked_at", "")])
+    for x in (r.get("evidence") or {}).get("rows", []):
+        rows.append([f"제품 정보: {x[0]}", f"{x[1]} ({x[3]})", x[2], inp.get("checked_at", "")])
     if r["trend"]:
         s = r["trend"]["summary"]
         rows.append(["최근 12개월 수입액(USD)", f"{s['usd_12m']:,}", "관세청 품목별 국가별 수출입실적", s["last_month"]])
-    pos = r.get("position")
-    if pos:
-        rows.append(["후보 환산 단가(USD/kg)", f"{pos['unit']:.1f} (시장 평균 대비 {pos['ratio']:.1f}배)",
-                     "본 에이전트 근사 계산(과세가격÷USD 과세환율÷순중량)", r["as_of"]])
+        for n, p in sorted((s.get("periods") or {}).items(), reverse=True):
+            if p:
+                rows.append([f"최근 {n}개월 전년 대비(수입액/물량/평균 단가)", f"{p['usd_pct']:+.1f}% / {p['kg_pct']:+.1f}% / {p['unit_pct']:+.1f}%",
+                             f"관세청 품목별 국가별 수출입실적 {p['from']}~{p['to']} vs {p['prev_from']}~{p['prev_to']}", s["last_month"]])
+    comp = r.get("competitors")
+    if comp:
+        for x in comp["rows"]:
+            rows.append([f"국내 경쟁제품: {x['name']}", f"{x['price']:,.0f}원 / {x['volume_ml']:,.0f}ml (환산 {x['per_cand']:,.0f}원)",
+                         x["url"] or x["shop"] or "사람이 조사", x["checked"]])
+        rows.append(["경쟁제품 기준가(중앙값)", f"{comp['ref']:,.0f}원", f"비교 조건이 맞는 {comp['n_used']}개", comp["checked"]])
+        for n, b in (r.get("purchase") or {}).items():
+            for x in b["rows"]:
+                rows.append([f"매입가 상한({n}, 목표 이익률 {x['margin'] * 100:g}%)",
+                             f"{x['price_max']:,.2f} {inp['currency']}" if x["price_max"] else "확보 불가",
+                             "본 에이전트 역산(가정 시뮬레이션, 운임·보험료·통관비 0원)", r["as_of"]])
     rows.append(["마진율", margin_text(r["assumptions"]), "사용자 입력" if r["assumptions"].get("margin_input") else "가정값(config/assumptions.json)", r["as_of"]])
     for n, s in r["sensitivity"].items():
         rows.append([f"운임·보험료 현지가 10% 가정 시 도착 원가 증가({n})", w(s["ten_pct_delta"]),

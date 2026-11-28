@@ -1,7 +1,9 @@
-# 월간 변동 알림: 매월 1일 09:10(한국 시간)에 공용 목록(watchlist/watchlist.json)을 다시 계산하고
-# 결과(watchlist/reports/alert_YYYYMMDD.*)를 저장소에 남긴다. 웹앱은 이 결과를 「월간 변동 알림」 탭에 보여 준다.
-# 기준을 넘은 후보가 있으면 이슈를 만들어 저장소 주인에게 메일로 알린다.
-# 키는 저장소 Settings > Secrets and variables > Actions에 DATA_GO_KR_KEY_FX, DATA_GO_KR_KEY_TRADE로 넣는다.
+# 월간 변동 알림: 매월 1일 09:10(한국 시간)에 실행한다.
+#  1) 사용자별: 비공개 저장소(<주인>/liquor-agent-data)의 users/*.json을 다시 계산하고,
+#     기준을 넘은 후보가 있는 사용자에게 Gmail로 알림 메일(요약 + 알림 리포트 PDF)을 보낸다.
+#  2) 시연 목록: 이 저장소의 watchlist/watchlist.json을 다시 계산해 watchlist/reports에 남긴다(웹앱 화면에 표시).
+# 필요한 Actions Secrets: DATA_GO_KR_KEY_FX, DATA_GO_KR_KEY_TRADE, DATA_REPO_TOKEN, MAIL_USER, MAIL_APP_PASSWORD
+# 이 기록은 공개될 수 있으므로 스크립트는 이메일·제품명을 출력하지 않는다.
 name: 월간 변동 알림
 
 on:
@@ -11,7 +13,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
   group: repo-data
@@ -22,8 +23,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       TZ: Asia/Seoul
+      APP_URL: https://liquor-import-agent-jsva7hnlshzmxgib5uqfpk.streamlit.app
       DATA_GO_KR_KEY_FX: ${{ secrets.DATA_GO_KR_KEY_FX }}
       DATA_GO_KR_KEY_TRADE: ${{ secrets.DATA_GO_KR_KEY_TRADE }}
+      DATA_REPO_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+      MAIL_USER: ${{ secrets.MAIL_USER }}
+      MAIL_APP_PASSWORD: ${{ secrets.MAIL_APP_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,13 +39,44 @@ jobs:
           pip install reportlab
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-nanum
       - name: 키 확인
+        id: keys
         run: |
           if [ -z "$DATA_GO_KR_KEY_FX" ] || [ -z "$DATA_GO_KR_KEY_TRADE" ]; then
             echo "::error::Actions Secrets에 DATA_GO_KR_KEY_FX, DATA_GO_KR_KEY_TRADE가 없습니다."; exit 1
           fi
-      - name: 변동 확인
-        run: python src/watch.py check --no-open | tee alert_summary.txt
-      - name: 결과 저장
+          [ -n "$DATA_REPO_TOKEN" ] || echo "::warning::DATA_REPO_TOKEN이 없어 사용자별 확인을 건너뜁니다."
+          [ -n "$MAIL_USER" ] && [ -n "$MAIL_APP_PASSWORD" ] || echo "::warning::MAIL_USER, MAIL_APP_PASSWORD가 없어 메일을 보내지 않습니다."
+
+      # ---- 1) 사용자별 확인과 메일 ----
+      - name: 개인 목록 저장소 내려받기
+        if: env.DATA_REPO_TOKEN != ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/liquor-agent-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: userdata
+      - name: 사용자별 변동 확인과 메일
+        if: env.DATA_REPO_TOKEN != ''
+        run: python tools/monthly_users.py userdata --app-url "$APP_URL"
+      - name: 사용자별 확인 기록 저장
+        if: ${{ !cancelled() && steps.keys.outcome == 'success' && env.DATA_REPO_TOKEN != '' }}
+        working-directory: userdata
+        run: |
+          [ -d .git ] || exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "바뀐 기록 없음"; exit 0; fi
+          git commit -q -m "monthly check $(date +%Y-%m-%d)"
+          git pull -q --rebase
+          git push -q
+
+      # ---- 2) 시연 목록 ----
+      - name: 시연 목록 변동 확인
+        if: ${{ !cancelled() && steps.keys.outcome == 'success' }}
+        run: python src/watch.py check --no-open > /dev/null && echo "시연 목록 확인 완료"
+      - name: 시연 목록 결과 저장
+        if: ${{ !cancelled() && steps.keys.outcome == 'success' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -49,21 +85,3 @@ jobs:
           git commit -m "월간 변동 알림 $(date +%Y-%m-%d)"
           git pull --rebase
           git push
-      - name: 알림 메일(이슈)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if grep -q "→ 알림$" alert_summary.txt; then
-            {
-              echo "@${{ github.repository_owner }} 등록 후보 가운데 도착 원가가 기준을 넘게 움직인 후보가 있습니다."
-              echo
-              echo '```'
-              cat alert_summary.txt
-              echo '```'
-              echo
-              echo "웹앱의 「월간 변동 알림」 탭이나 watchlist/reports 폴더에서 리포트 전체를 볼 수 있습니다."
-            } > body.md
-            gh issue create --title "월간 변동 알림 $(date +%Y-%m-%d): 기준 초과 후보 있음" --body-file body.md
-          else
-            echo "기준을 넘은 후보가 없어 메일을 보내지 않습니다."
-          fi

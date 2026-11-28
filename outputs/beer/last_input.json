@@ -7,12 +7,24 @@
   "origin_country": "JP",
   "purchase_country": "JP",
   "currency": "JPY",
-  "local_price": 220.0,
-  "local_price_note": "예시 가격입니다(판매처에서 확인한 값이 아님). 종량세 계산을 보여 주기 위한 입력입니다.",
+  "local_price": 207.25,
+  "local_price_note": "일본 판매처 실제 가격: 가격.com 「スーパードライ 350ml×24缶」 판매처 카쿠야스 4,974엔(송료 무료~, 배송 지역별 상이)을 24캔으로 나눈 1캔 가격(2026-11-28 확인). 같은 페이지 최저가는 야마야 온라인 4,546엔(1캔 189엔, 송료 662엔~ 별도).",
   "price_kind": "retail",
-  "checked_at": "2026-11-16",
+  "checked_at": "2026-11-28",
   "volume_ml": 350,
   "abv_percent": 5.0,
   "made_in_origin": "예",
-  "has_certificate": "모름"
+  "has_certificate": "모름",
+  "product_type": "라거",
+  "competitors_file": "inputs/competitors_asahi350.csv",
+  "price_source_url": "https://kakaku.com/item/K0000661313/",
+  "product_info_url": "https://dailyshot.co/m/item/18983?item=120663",
+  "sources": {
+    "liquor_type": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 종류 맥주",
+    "hs_code": "관세율표 2203.00-0000 맥아로 제조한 맥주",
+    "volume_ml": "가격.com 스펙(350ml×24缶) 및 데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 용량 350ml",
+    "abv_percent": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 도수 5%",
+    "origin_country": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본. 구매처도 일본 판매처",
+    "made_in_origin": "데일리샷 상품 정보(https://dailyshot.co/m/item/18983?item=120663, 2026-11-28 확인): 국가 일본(국내 유통품 기준 표기)"
+  }
 }

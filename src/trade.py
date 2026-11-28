@@ -85,7 +85,66 @@ def build_series(rows: list) -> dict:
     s = summary
     s["unit_12m"] = (s["usd_12m"] / s["kg_12m"]) if s["kg_12m"] else None
     s["yoy_12m_pct"] = ((s["usd_12m"] / s["usd_prev_12m"] - 1) * 100) if s["usd_prev_12m"] else None
+    # 수입액·물량·평균 단가를 함께, 최근 12개월과 최근 3개월을 각각 전년 같은 기간과 비교한다
+    s["periods"] = {n: compare_period(by_month, last, n) for n in (12, 3)}
     return {"table": table, "summary": summary}
+
+
+def compare_period(by_month: dict, last: str, n: int):
+    """최근 n개월과 전년 같은 n개월의 수입액·물량·평균 단가. 어느 한 달이라도 없으면 None(부분 비교는 하지 않는다)."""
+    cur = [add_months(last, -i) for i in range(n)]
+    prev = [add_months(m, -12) for m in cur]
+    if not all(m in by_month for m in cur + prev):
+        return None
+    usd1, usd0 = sum(by_month[m]["usd"] for m in cur), sum(by_month[m]["usd"] for m in prev)
+    kg1, kg0 = sum(by_month[m]["kg"] for m in cur), sum(by_month[m]["kg"] for m in prev)
+    if not (usd0 and kg0 and kg1):
+        return None
+    unit1, unit0 = usd1 / kg1, usd0 / kg0
+    return {"months": n, "from": cur[-1], "to": cur[0], "prev_from": prev[-1], "prev_to": prev[0],
+            "usd": usd1, "usd_prev": usd0, "kg": kg1, "kg_prev": kg0, "unit": unit1, "unit_prev": unit0,
+            "usd_pct": (usd1 / usd0 - 1) * 100, "kg_pct": (kg1 / kg0 - 1) * 100, "unit_pct": (unit1 / unit0 - 1) * 100}
+
+
+def _dir(p: float, up: str, down: str, flat: str = "거의 같았다") -> str:
+    return flat if abs(p) < 1 else (up if p > 0 else down)
+
+
+def _driver(u: float, k: float, p: float) -> str:
+    """수입액 변화(u)를 물량(k)과 평균 단가(p) 가운데 무엇이 이끌었는지 한 문장으로."""
+    if abs(u) < 1:
+        return f"수입액은 거의 같았고, 물량({k:+.1f}%)과 평균 단가({p:+.1f}%)의 변화가 서로 상쇄됐다." if abs(k) >= 1 else "수입액과 물량 모두 거의 같았다."
+    if u > 0:
+        if k >= 1 and p <= -1:
+            return "물량은 크게 늘었지만 평균 단가가 내려 수입액 증가는 그보다 작았다."
+        if p > k:
+            return ("수입액 증가는 주로 평균 단가 상승에서 나왔다" + ("(물량은 오히려 줄었다)" if k <= -1 else f"(물량 {k:+.1f}%)")
+                    + ". 따라서 수입액 증가만으로 수요가 늘었다고 판단할 수 없다.")
+        return "수입액 증가는 주로 물량 증가에서 나와, 수입되는 양 자체가 늘었다."
+    if k >= 1:
+        return "물량은 늘었지만 평균 단가가 내려 수입액이 줄었다. 수입액 감소만으로 수요가 줄었다고 볼 수 없다."
+    if p >= 1:
+        return "평균 단가는 올랐지만 물량이 줄어 수입액이 줄었다."
+    return "물량과 평균 단가가 함께 내려 수입액이 줄었다."
+
+
+def read_market(summary: dict) -> list:
+    """수입액·물량·평균 단가 변화를 함께 읽은 해석 문장. 이 자료로 말할 수 없는 것도 분명히 적는다."""
+    out = []
+    p12, p3 = summary.get("periods", {}).get(12), summary.get("periods", {}).get(3)
+    for p, label in ((p12, "최근 12개월"), (p3, "최근 3개월")):
+        if not p:
+            continue
+        out.append(f"{label}({p['from'][:4]}.{p['from'][4:]}~{p['to'][:4]}.{p['to'][4:]})은 전년 같은 기간보다 수입액 {p['usd_pct']:+.1f}%, "
+                   f"물량 {p['kg_pct']:+.1f}%, 평균 단가 {p['unit_pct']:+.1f}%였다.")
+    if p12:
+        out.append(_driver(p12["usd_pct"], p12["kg_pct"], p12["unit_pct"]))
+    if p12 and p3 and abs(p3["usd_pct"]) >= 1 and (p12["usd_pct"] > 0) != (p3["usd_pct"] > 0):
+        out.append(f"다만 최근 3개월 수입액은 12개월 흐름과 반대로 {_dir(p3['usd_pct'], '늘었다', '줄었다')}. "
+                   "흐름이 바뀌는 중일 수 있으므로 다음 달 자료로 다시 확인해야 한다.")
+    if p12 or p3:
+        out.append("평균 단가 변화가 같은 제품의 가격 인상 때문인지, 고가·저가 제품의 구성 변화 때문인지는 품목 코드 단위 합계인 이 자료만으로 구분할 수 없다.")
+    return out
 
 
 def get_trend(hs: str, country: str, end_ym: str, sample: bool, key: str = None, save: bool = False):
@@ -93,7 +152,11 @@ def get_trend(hs: str, country: str, end_ym: str, sample: bool, key: str = None,
     if not sample and not key:
         return None, "API 키가 없어 시장 추이를 조회하지 못했습니다(api_keys.env 설정 또는 --sample 모드 사용)."
     try:
-        rows = load_samples(hs, country) if sample else fetch_live(hs, country, end_ym, key or "", save)
+        if sample:  # 저장 응답이 여러 기간 쌓여 있어도 기준일에 해당하는 24개월만 쓴다(실시간 조회와 같은 범위)
+            lo = add_months(end_ym, -23)
+            rows = [r for r in load_samples(hs, country) if lo <= r["ym"] <= end_ym]
+        else:
+            rows = fetch_live(hs, country, end_ym, key or "", save)
     except Exception as e:  # 실시간 조회 실패: 저장된 자료로 몰래 대신하지 않고 원인을 알린다
         from fx import api_error_reason
         return None, (f"무역통계 API 조회에 실패했습니다({api_error_reason(e, key or '')}). 호출 한도 소진이나 인터넷 연결 문제일 수 있으니 "

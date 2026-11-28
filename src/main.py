@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fta  # noqa: E402
 import fx  # noqa: E402
+import review  # noqa: E402
 import tax  # noqa: E402
 import trade  # noqa: E402
 
@@ -159,12 +160,18 @@ def build_result(inp: dict, sample: bool, save_samples: bool = False, as_of: dat
         fx_info = fx.get_fx(inp["currency"], as_of, sample=sample, env=env, save=save_samples and not sample)
     fx_rate = fx_info["rate"]
 
-    origin = inp.get("origin_country") or inp["purchase_country"]
-    verdict = fta.judge(
-        origin, inp["purchase_country"], ltype, YEAR_RULE_BASE,
-        inp.get("made_in_origin"), inp.get("has_certificate"), fta.load_fta_rules(),
-        hs_code=inp.get("hs_code"),
-    )
+    origin = inp.get("origin_country") or None  # 확인되지 않은 원산지를 구매국으로 대신하지 않는다
+    fta_rules = fta.load_fta_rules()
+    if origin:
+        verdict = fta.judge(
+            origin, inp["purchase_country"], ltype, YEAR_RULE_BASE,
+            inp.get("made_in_origin"), inp.get("has_certificate"), fta_rules,
+            hs_code=inp.get("hs_code"),
+        )
+    else:  # 일반세율은 원산지와 관계없이 품목 코드로 정해지므로 같은 HS 코드 행에서 가져온다
+        g_row = next((x for x in fta_rules if (x.get("hs_code") or "") == (inp.get("hs_code") or "-") and x.get("general_rate")), None)
+        verdict = fta.FtaResult(fta.CHECK, "원산지가 확인되지 않아 FTA 협정 적용 여부를 판단할 수 없다. 구매국을 원산지로 대신 쓰지 않았으며 일반세율로만 계산했다.",
+                                general_rate=Decimal(g_row["general_rate"]) if g_row else None)
     general = verdict.general_rate if verdict.general_rate is not None else rule.general_customs_rate
     pref = verdict.preferential_rate
 
@@ -203,15 +210,32 @@ def build_result(inp: dict, sample: bool, save_samples: bool = False, as_of: dat
     series, trend_msg = (None, "HS 코드가 없어 시장 추이를 조회하지 못했습니다.")
     if not with_trend:
         trend_msg = "시장 추이는 이번 계산에서 조회하지 않았습니다."
+    elif hs and not origin:
+        trend_msg = ("원산지가 확인되지 않아 원산지별 수입 추이를 조회하지 않았습니다(구매국으로 대신하지 않음). "
+                     "라벨이나 판매 페이지의 원산지 표기를 확인해 입력하면 분석합니다.")
     elif hs:
         end_ym = trade.add_months(f"{as_of:%Y%m}", -1)
         key = env.get("DATA_GO_KR_KEY_TRADE") or env.get("DATA_GO_KR_KEY")
         series, trend_msg = trade.get_trend(hs, origin, end_ym, sample, key, save=save_samples and not sample)
 
-    position = price_position(inp, main_costs, series, as_of, sample, env, save_samples) if with_trend else None
+    # 현지 소매가 ÷ 품목 평균 수입단가의 배수는 가격 경쟁력 근거로 쓰지 않는다(교수 피드백). 대신 국내 경쟁제품과 견준다.
+    import report_html
+    evidence = review.product_evidence(inp, rule.name_ko, report_html.COUNTRY_NAMES)
+    comp_rows = inp.get("competitors") or (review.load_competitors(inp["competitors_file"]) if inp.get("competitors_file") else [])
+    competitors = review.compare_competitors(comp_rows, inp) if comp_rows else None
+    purchase = None
+    if competitors:
+        m = float(asm["retail_margin"])
+        margins = sorted({round(max(0.05, m - 0.1), 4), round(m, 4), round(m + 0.1, 4)})
+        purchase = review.purchase_conditions(
+            competitors["ref"], lambda p, rt: cost_scenario(Decimal(str(p)), fx_rate, rule, rt, asm, volume)["landed_cost"],
+            rates, float(price), margins)
+    else:
+        evidence["requests"].append("국내 경쟁제품 가격: 용량·유형·숙성연수·판매채널이 비슷한 국내 제품 3~5개의 판매가와 확인일"
+                                    "(inputs/competitors_*.csv). 있으면 검토할 만한 매입 조건을 계산한다")
 
     return {
-        "position": position,
+        "position": None, "evidence": evidence, "competitors": competitors, "purchase": purchase,
         "input": inp, "rule": rule, "assumptions": asm, "fx": fx_info, "fta": verdict,
         "rates": rates, "costs": main_costs, "ref_costs": ref_costs, "sensitivity": sensitivity,
         "trend": series, "trend_msg": trend_msg, "sample_mode": sample, "as_of": as_of.isoformat(),

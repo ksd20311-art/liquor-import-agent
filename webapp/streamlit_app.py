@@ -8,6 +8,7 @@
 리포트는 화면에 전체를 펼쳐 보여 주고, 원하면 PDF로 받아 간다(서버의 Edge·Chrome·Chromium으로 인쇄, 없으면 기본 형식 PDF).
 """
 import csv
+import hashlib
 import html
 import io
 import json
@@ -33,7 +34,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 # 서버에 등록한 키(Secrets)를 환경 변수로 넘긴다. 로컬에서는 api_keys.env/.env를 그대로 쓴다.
 try:
-    for _k in ("DATA_GO_KR_KEY", "DATA_GO_KR_KEY_FX", "DATA_GO_KR_KEY_TRADE"):
+    for _k in ("DATA_GO_KR_KEY", "DATA_GO_KR_KEY_FX", "DATA_GO_KR_KEY_TRADE", "DATA_REPO", "DATA_REPO_TOKEN"):
         if _k in st.secrets:
             os.environ[_k] = str(st.secrets[_k])
 except Exception:  # secrets 파일이 없는 로컬 실행
@@ -43,6 +44,8 @@ import fx  # noqa: E402
 import intake  # noqa: E402
 import main as agent  # noqa: E402
 import report_html  # noqa: E402
+import review  # noqa: E402
+import userstore  # noqa: E402
 import watch  # noqa: E402
 
 MAX_RUNS = 40  # 한 접속에서 만들 수 있는 리포트 수(공공 API 호출 한도 보호)
@@ -192,6 +195,35 @@ if "watch_path" not in st.session_state:  # 접속마다 따로 쓰는 알림 �
     st.session_state.runs = 0
 WATCH_PATH = Path(st.session_state.watch_path)
 
+# ---- 로그인한 사용자는 자기 목록을 개인 목록 저장소에서 불러와 쓴다(바뀌면 화면 끝에서 저장) ----
+AUTH = userstore.auth_enabled(st)
+ME = userstore.identity(st) if AUTH else None
+STORE = userstore.from_env() if ME else None
+store_msg = ""
+
+
+def file_hash(p: Path) -> str:
+    return hashlib.md5(p.read_bytes()).hexdigest() if p.exists() else ""
+
+
+def pull_my_list():
+    """저장소의 내 목록을 이 접속의 목록 파일로 가져온다."""
+    doc, ver = STORE.load(ME["email"])
+    doc = doc or userstore.new_doc(ME["email"], ME["name"])
+    watch.save(doc, WATCH_PATH)
+    st.session_state.store_ver, st.session_state.synced_hash = ver, file_hash(WATCH_PATH)
+    st.session_state.pop("alert", None)
+    st.session_state.pop("notify_toggle", None)  # 다음 실행에서 불러온 목록 값으로 다시 맞춘다
+
+
+if ME and STORE and st.session_state.get("me") != ME["email"]:
+    try:
+        pull_my_list()
+        st.session_state.me = ME["email"]
+    except userstore.StoreError as ex:
+        store_msg = f"내 목록을 불러오지 못했습니다: {ex}"
+        STORE = None
+
 # ---- 왼쪽: 후보 입력(항상 보임) ------------------------------------------------------
 with st.sidebar:
     st.markdown('<div class="side-title">후보 입력</div><div class="side-note">필수는 제품명, 현지 가격, 구매 국가입니다. 나머지는 비워 두면 자동으로 정합니다.</div>',
@@ -218,6 +250,14 @@ with st.sidebar:
             currency = st.text_input("통화", placeholder="예: MXN (보통 자동)")
             abv = st.text_input("도수(%)")
             url = st.text_input("가격 출처 URL")
+            info_url = st.text_input("제품 자료 URL(라벨·판매 페이지)", help="원산지·도수·용량을 직접 넣었다면 그 근거 자료. 리포트의 제품 정보 쪽에 근거로 표시됩니다")
+        with st.expander("국내 경쟁제품 가격 (선택)"):
+            st.caption("용량·유형·숙성연수·판매채널이 비슷한 국내 제품 3~5개를 표로 올리면, 목표 이익을 남길 수 있는 현지 매입가 상한을 계산합니다(가정 시뮬레이션).")
+            comp_file = st.file_uploader("경쟁제품 표(CSV)", type="csv",
+                                         help="열: 제품명, 용량ml, 유형, 숙성연수, 도수, 판매채널, 판매처, 가격원, 확인일, URL, 비고")
+            c3, c4 = st.columns(2)
+            ptype = c3.text_input("후보 유형", placeholder="예: 싱글몰트, 라거")
+            aged = c4.text_input("후보 숙성연수", placeholder="예: 12")
             fx_rate = st.text_input("과세환율 직접 입력(원/1통화)", help="실시간 환율 조회가 안 될 때만")
         go = st.form_submit_button("리포트 만들기", type="primary", use_container_width=True)
     side_status = st.empty()  # 등록·알림 건수는 아래 탭에서 바뀔 수 있어 화면 맨 끝에서 채운다
@@ -238,10 +278,21 @@ if go:
                 "type": next((k for k, v in intake.TYPE_NAMES.items() if v == type_label), ""),
                 "hs": hs_text.strip() or ("" if hs_label == AUTO else hs_label),
                 "origin": origin, "volume": volume, "abv": abv, "made": made, "cert": cert, "domestic": domestic,
-                "url": url, "fx": fx_rate, "margin": margin, "kind": next(k for k, v in intake.PRICE_KINDS.items() if v == kind)}
+                "url": url, "fx": fx_rate, "margin": margin, "kind": next(k for k, v in intake.PRICE_KINDS.items() if v == kind),
+                "info_url": info_url}
         try:
             with st.spinner("과세환율과 무역통계를 조회하고 리포트를 만드는 중입니다..."):
                 inp = intake.build_from_form(form)
+                if ptype.strip():
+                    inp["product_type"] = ptype.strip()
+                if aged.strip():
+                    inp["aged_years"] = aged.strip().rstrip("년")
+                if comp_file is not None:  # 올린 경쟁제품 표는 이 접속의 임시 폴더에만 둔다
+                    cpath = Path(tempfile.mkdtemp(prefix="liquor_comp_")) / "competitors.csv"
+                    cpath.write_bytes(comp_file.getvalue())
+                    inp["competitors_file"] = str(cpath)
+                    if not review.load_competitors(cpath):
+                        raise ValueError("경쟁제품 표를 읽지 못했습니다. 열 이름(제품명, 용량ml, 가격원 등)과 숫자를 확인해 주세요.")
                 result = agent.build_result(inp, sample=not live)
                 doc = report_html.build_html(result)
                 pdf, engine = pdf_bytes(doc, inp["report_name"], result)
@@ -273,13 +324,16 @@ with tab_report:
         inp = last["inp"]
         h1, h2, h3 = st.columns([3.2, 1, 1.1])
         h1.markdown(f'<div class="cand">{e(inp["product_name"])}<small>{e(intake.TYPE_NAMES[inp["liquor_type"]])} · 품목 코드 {e(inp["hs_code"])} · '
-                    f'원산지 {e(inp["origin_country"])} · 입력가 {inp["local_price"]:,.10g} {e(inp["currency"])}({e(intake.PRICE_KINDS[inp["price_kind"]])}) · '
+                    f'원산지 {e(inp["origin_country"] or "미확인")} · 입력가 {inp["local_price"]:,.10g} {e(inp["currency"])}({e(intake.PRICE_KINDS[inp["price_kind"]])}) · '
                     f'{e(last["fx"])}</small></div>', unsafe_allow_html=True)
         pdf_button(h2, "리포트 PDF 받기", last.get("pdf"), last.get("pdf_engine"), f"{inp['report_name']}.pdf")
         if h3.button("월간 알림에 등록", use_container_width=True):
             try:
+                if len(watch.load(WATCH_PATH)["items"]) >= userstore.MAX_ITEMS:
+                    raise ValueError(f"후보는 {userstore.MAX_ITEMS}건까지 등록할 수 있습니다. 「월간 변동 알림」 탭에서 필요 없는 후보를 지워 주세요.")
                 item = watch.add(inp, last["sample"], path=WATCH_PATH)
-                st.success(f"등록했습니다: [{item['id']}] {item['name']} · 기준 원가 {agent.won(item['baseline']['landed_main']):,}원. 「월간 변동 알림」 탭에서 확인합니다.")
+                saved = " 내 목록에 저장되어 매월 1일 자동으로 확인합니다." if (ME and STORE) else ""
+                st.success(f"등록했습니다: [{item['id']}] {item['name']} · 기준 원가 {agent.won(item['baseline']['landed_main']):,}원.{saved} 「월간 변동 알림」 탭에서 확인합니다.")
             except (agent.AgentError, RuntimeError, ValueError) as ex:
                 st.error(f"등록 실패: {ex}")
         if last["concl"]:
@@ -319,50 +373,33 @@ with tab_report:
 with tab_watch:
     st.write("등록한 후보의 도착 원가가 **등록 시점보다 ±5% 이상** 움직이면, 환율·세율·현지가 효과로 나눠 알려 줍니다. "
              "현지가는 자동으로 모으지 않으니 바뀐 값은 직접 넣어 주세요.")
+    if store_msg:
+        st.warning(store_msg)
 
-    # ---- 1) 자동 확인: GitHub Actions가 매월 1일 공용 목록을 확인해 저장소에 남긴 결과 ----
-    st.markdown("#### 자동 확인 결과 (매월 1일)")
-    shared_path = ROOT / "watchlist" / "watchlist.json"
-    try:
-        shared = watch.load(shared_path)
-    except agent.AgentError:
-        shared = {"items": []}
-    auto = latest_auto_alert()
-    fxs = fx_history_status()
-    st.markdown(f'<div class="side-note">공용 목록 {len(shared["items"])}건을 매월 1일 09:10(한국 시간)에 서버가 자동으로 다시 계산하고, '
-                "알림이 있으면 저장소 관리자에게 메일로 알립니다. 과세환율은 매주 월요일 09:00에 자동으로 수집합니다"
-                + (f" (최근 수집 {e(fxs[0])} 주간, 누적 {fxs[1]}주)." if fxs else ".") + "</div>", unsafe_allow_html=True)
-    if not auto:
-        st.info("아직 자동 확인 결과가 없습니다. 다음 달 1일 첫 확인 뒤에 이 자리에 표시됩니다.")
-    else:
-        base_of = {x["id"]: x["baseline"]["landed_main"] for x in shared["items"]}
-        arows = []
-        for r in auto["recs"]:
-            if "error" in r:
-                arows.append([r["id"], r["name"][:30], "-", "-", "-", "확인 실패"])
-            else:
-                b0 = base_of.get(r["id"])
-                arows.append([r["id"], r["name"][:30], f"{agent.won(b0):,}" if b0 else "-", f"{agent.won(r['snapshot']['landed_main']):,}",
-                              f"{r['vs_baseline']['pct']:+.1f}%", "알림" if r.get("alert") else "기준 이내"])
-        n_al = sum(1 for r in auto["recs"] if r.get("alert"))
-        x0, x1, x2 = st.columns([3.2, 1, 1.1])
-        x0.markdown(f'<div class="cand">최근 자동 확인 ({e(auto["day"])})<small>공용 목록 {len(auto["recs"])}건 중 {n_al}건이 기준을 넘었습니다.</small></div>',
+    # ---- 1) 내 후보: 로그인하면 저장되고 매월 1일 자동 확인·메일, 아니면 이 접속에서만 ----
+    if ME and STORE:
+        mine = watch.load(WATCH_PATH)
+        k0, k1 = st.columns([4, 1])
+        k0.markdown(f'<div class="cand">내 후보 목록<small>{e(ME["email"])} 로 로그인 · 목록이 저장되고 매월 1일 09:10(한국 시간)에 자동으로 다시 계산합니다.</small></div>',
                     unsafe_allow_html=True)
-        pdf_button(x1, "자동 알림 PDF 받기", auto["pdf"], None, f"{auto['stem']}.pdf")
-        if auto["html"]:
-            x2.download_button("자동 알림 HTML 받기", auto["html"], file_name=f"{auto['stem']}.html", mime="text/html", use_container_width=True)
-        st.markdown(html_table(["번호", "후보", "등록 시 원가(원)", "확인 원가(원)", "변동률", "판정"], arows, num_from=2), unsafe_allow_html=True)
-        if auto["html"]:
-            with st.expander("자동 알림 리포트 전체 보기"):
-                show_report(auto["html"], extra_px=max(0, len(auto["recs"]) - 3) * 300)
-    with st.expander("공용 목록에 후보를 넣거나 빼는 법"):
-        st.markdown("1. 아래 「목록 저장과 불러오기」에서 **[공용 목록 불러오기]**를 누릅니다.\n"
-                    "2. 「리포트 만들기」에서 후보를 만들고 [월간 알림에 등록]하거나, 아래 목록에서 [삭제]합니다.\n"
-                    "3. **[목록 파일 받기(watchlist.json)]**로 받은 파일을 GitHub 저장소의 `watchlist/watchlist.json`에 덮어 올립니다(저장소 관리자).\n"
-                    "4. 다음 달 1일 자동 확인부터 반영됩니다.")
-
-    # ---- 2) 바로 확인: 이 접속에서만 쓰는 목록 ----
-    st.markdown("#### 내 후보로 바로 확인하기")
+        if k1.button("로그아웃", use_container_width=True):
+            st.logout()
+        if "notify_toggle" not in st.session_state:  # 고정 key로 두어야 두 번째 클릭부터도 바로 반영된다
+            st.session_state.notify_toggle = bool(mine.get("notify", True))
+        notify = st.toggle("매월 알림 메일 받기 (기준을 넘은 후보가 있을 때만, 알림 리포트 PDF 첨부)", key="notify_toggle")
+        if notify != bool(mine.get("notify", True)):
+            mine["notify"] = notify
+            watch.save(mine, WATCH_PATH)
+    else:
+        st.markdown("#### 내 후보로 바로 확인하기")
+        if AUTH and not ME:
+            g0, g1 = st.columns([4, 1])
+            g0.info("구글 계정으로 로그인하면 내 후보 목록이 저장되고, 매월 1일 원가가 기준 넘게 움직인 후보를 메일로 알려 드립니다. "
+                    "로그인하지 않아도 아래에서 바로 확인해 볼 수 있습니다(접속이 끝나면 목록이 지워집니다).")
+            if g1.button("구글로 로그인", type="primary", use_container_width=True):
+                st.login()
+        elif ME and not STORE:
+            st.warning("개인 목록 저장소가 연결되지 않아 이번 접속에서만 목록을 씁니다(관리자 설정 필요).")
     data = watch.load(WATCH_PATH)
     if not data["items"]:
         st.info("등록한 후보가 없습니다. 「리포트 만들기」에서 리포트를 만든 뒤 [월간 알림에 등록]을 눌러 주세요.")
@@ -370,10 +407,12 @@ with tab_watch:
         new_prices = {}
         for x in data["items"]:
             b = x["baseline"]
+            last_chk = x["checks"][-1] if x.get("checks") else None
+            tail = f' · 최근 확인 {last_chk["checked_at"]} {last_chk["vs_baseline"]["pct"]:+.1f}%' if last_chk else ""
             c1, c2, c3, c4 = st.columns([3, 2.4, 1.4, 0.8])
             c1.markdown(f'**[{x["id"]}] {x["name"]}**')
             c2.markdown(f'<span class="side-note">등록 {x["registered_at"]} · 기준 원가 {agent.won(b["landed_main"]):,}원 · '
-                        f'현지가 {x["input"]["local_price"]:,.10g} {b["currency"]}</span>', unsafe_allow_html=True)
+                        f'현지가 {x["input"]["local_price"]:,.10g} {b["currency"]}{e(tail)}</span>', unsafe_allow_html=True)
             new_prices[x["id"]] = c3.text_input("새 현지가", key=f"np_{x['id']}", placeholder="새 현지가(비우면 그대로)", label_visibility="collapsed")
             if c4.button("삭제", key=f"rm_{x['id']}", use_container_width=True):
                 watch.remove(x["id"], path=WATCH_PATH)
@@ -384,6 +423,9 @@ with tab_watch:
         if c2.button("변동 확인하고 알림 리포트 만들기", type="primary", use_container_width=True):
             try:
                 with st.spinner("등록 후보를 다시 계산하는 중입니다..."):
+                    if th != float(data.get("threshold_pct", 5.0)):  # 정한 기준은 다음 달 자동 확인에도 쓴다
+                        data["threshold_pct"] = th
+                        watch.save(data, WATCH_PATH)
                     for wid, val in new_prices.items():
                         if val.strip():
                             watch.update_price(wid, val.strip(), path=WATCH_PATH)
@@ -399,20 +441,27 @@ with tab_watch:
                                               "n_alert": sum(1 for r in results if "record" in r and r["record"]["alert"])}
             except (agent.AgentError, RuntimeError, ValueError) as ex:
                 st.error(f"중단: {ex}")
-    with st.expander("목록 저장과 불러오기 (웹에서는 접속이 끝나면 목록이 지워집니다)"):
+    shared_path = ROOT / "watchlist" / "watchlist.json"
+    with st.expander("목록 파일로 저장하고 불러오기" + ("" if (ME and STORE) else " (로그인하지 않으면 접속이 끝날 때 목록이 지워집니다)")):
         l1, l2 = st.columns(2)
         l1.download_button("목록 파일 받기(watchlist.json)", WATCH_PATH.read_text(encoding="utf-8") if WATCH_PATH.exists() else "{}",
                            file_name="watchlist.json", mime="application/json", use_container_width=True)
-        if l2.button("공용 목록 불러오기", use_container_width=True, help="자동 확인에 쓰는 공용 목록을 이 접속의 목록으로 가져옵니다(지금 목록은 바뀝니다)"):
+        if not (ME and STORE) and l2.button("시연 목록 불러오기", use_container_width=True,
+                                            help="시연용 공용 목록(5건)을 이 접속의 목록으로 가져옵니다(지금 목록은 바뀝니다)"):
             if shared_path.exists():
                 shutil.copyfile(shared_path, WATCH_PATH)
                 st.session_state.pop("alert", None)
                 st.rerun()
-        up = st.file_uploader("저장해 둔 목록 파일(watchlist.json) 올리기", type="json")
+        up = st.file_uploader("저장해 둔 목록 파일(watchlist.json) 올리기" + (" (내 목록이 이 파일로 바뀝니다)" if (ME and STORE) else ""), type="json")
         if up is not None and st.session_state.get("uploaded_name") != up.name + str(up.size):
             try:
                 loaded = json.loads(up.getvalue().decode("utf-8-sig"))
                 assert isinstance(loaded.get("items"), list)
+                loaded["items"] = loaded["items"][:userstore.MAX_ITEMS]
+                if ME and STORE:  # 계정 정보(이메일, 메일 수신 여부)는 파일이 아니라 지금 계정 것을 쓴다
+                    cur = watch.load(WATCH_PATH)
+                    for k in ("email", "name", "notify", "created_at", "last_mail", "version"):
+                        loaded[k] = cur.get(k)
                 watch.save(loaded, WATCH_PATH)
                 st.session_state.uploaded_name = up.name + str(up.size)
                 st.rerun()
@@ -431,6 +480,57 @@ with tab_watch:
         st.caption("아래에서 알림 리포트 전체를 바로 볼 수 있습니다.")
         show_report(alert["doc"], extra_px=max(0, alert.get("items", 1) - 3) * 300)  # 후보가 많으면 원인 분해 쪽이 길어진다
 
+    if ME and STORE:
+        with st.expander("내 정보 관리"):
+            st.markdown('<div class="side-note">저장하는 정보: 구글 계정 이메일·이름, 등록한 후보와 확인 기록, 메일 수신 여부. '
+                        "월간 알림을 보내는 데만 쓰며, 운영자의 비공개 저장소에 보관합니다. 아래에서 언제든 모두 지울 수 있습니다.</div>",
+                        unsafe_allow_html=True)
+            sure = st.checkbox("내 목록과 정보를 모두 지우는 데 동의합니다(되돌릴 수 없음)")
+            if st.button("내 정보 모두 지우기", disabled=not sure):
+                try:
+                    STORE.delete(ME["email"])
+                    watch.save(userstore.new_doc(ME["email"], ME["name"]), WATCH_PATH)
+                    st.session_state.store_ver, st.session_state.synced_hash = None, file_hash(WATCH_PATH)
+                    st.session_state.pop("alert", None)
+                    st.success("내 목록과 정보를 지웠습니다. 다시 등록하기 전까지는 저장되지 않습니다.")
+                except userstore.StoreError as ex:
+                    st.error(f"지우지 못했습니다: {ex}")
+
+    # ---- 2) 시연 목록: GitHub Actions가 매월 1일 확인해 저장소에 남긴 결과 ----
+    st.markdown("#### 시연 목록 자동 확인 결과 (매월 1일)")
+    try:
+        shared = watch.load(shared_path)
+    except agent.AgentError:
+        shared = {"items": []}
+    auto = latest_auto_alert()
+    fxs = fx_history_status()
+    st.markdown(f'<div class="side-note">시연용 공용 목록 {len(shared["items"])}건(등록 기준일 소급, 일부 예시 가격)을 매월 1일 서버가 자동으로 다시 계산한 결과입니다. '
+                "과세환율은 매주 월요일 09:00에 자동으로 수집합니다"
+                + (f" (최근 수집 {e(fxs[0])} 주간, 누적 {fxs[1]}주)." if fxs else ".") + "</div>", unsafe_allow_html=True)
+    if not auto:
+        st.info("아직 자동 확인 결과가 없습니다. 다음 달 1일 첫 확인 뒤에 이 자리에 표시됩니다.")
+    else:
+        base_of = {x["id"]: x["baseline"]["landed_main"] for x in shared["items"]}
+        arows = []
+        for r in auto["recs"]:
+            if "error" in r:
+                arows.append([r["id"], r["name"][:30], "-", "-", "-", "확인 실패"])
+            else:
+                b0 = base_of.get(r["id"])
+                arows.append([r["id"], r["name"][:30], f"{agent.won(b0):,}" if b0 else "-", f"{agent.won(r['snapshot']['landed_main']):,}",
+                              f"{r['vs_baseline']['pct']:+.1f}%", "알림" if r.get("alert") else "기준 이내"])
+        n_al = sum(1 for r in auto["recs"] if r.get("alert"))
+        x0, x1, x2 = st.columns([3.2, 1, 1.1])
+        x0.markdown(f'<div class="cand">최근 자동 확인 ({e(auto["day"])})<small>시연 목록 {len(auto["recs"])}건 중 {n_al}건이 기준을 넘었습니다.</small></div>',
+                    unsafe_allow_html=True)
+        pdf_button(x1, "자동 알림 PDF 받기", auto["pdf"], None, f"{auto['stem']}.pdf")
+        if auto["html"]:
+            x2.download_button("자동 알림 HTML 받기", auto["html"], file_name=f"{auto['stem']}.html", mime="text/html", use_container_width=True)
+        st.markdown(html_table(["번호", "후보", "등록 시 원가(원)", "확인 원가(원)", "변동률", "판정"], arows, num_from=2), unsafe_allow_html=True)
+        if auto["html"]:
+            with st.expander("자동 알림 리포트 전체 보기"):
+                show_report(auto["html"], extra_px=max(0, len(auto["recs"]) - 3) * 300)
+
 with tab_help:
     st.markdown(f"""
 **필수 입력은 3칸입니다**: 제품명, 현지 가격(현지 통화 1병 가격), 구매 국가. 왼쪽 「후보 입력」에 넣고 [리포트 만들기]를 누릅니다.
@@ -447,13 +547,38 @@ with tab_help:
 
 - 리포트는 만든 자리에서 화면에 전체가 펼쳐집니다. 파일이 필요하면 [리포트 PDF 받기]로 화면과 같은 모양의 PDF를 받습니다(HTML, 근거표, 계산 결과는 「요약과 파일」에 있습니다).
 - 후보를 [월간 알림에 등록]해 두면 「월간 변동 알림」 탭에서 등록 시점 대비 원가 변동과 원인을 확인합니다.
+- 구글 계정으로 로그인하면 내 후보 목록이 저장되고, 매월 1일 09:10(한국 시간)에 자동으로 다시 계산해 기준을 넘은 후보가 있으면 메일(알림 리포트 PDF 첨부)로 알려 드립니다. 메일은 「월간 변동 알림」 탭에서 끌 수 있고, 「내 정보 관리」에서 저장된 정보를 모두 지울 수 있습니다. 후보는 한 사람당 {userstore.MAX_ITEMS}건까지 등록할 수 있습니다.
 - 과세환율과 수입 추이는 관세청 공공 API로 실시간 조회합니다. 조회에 실패하면 저장된 자료로 대신하지 않고 원인(호출 한도 소진, 인터넷 문제)을 안내합니다.
 - 세액과 FTA 판정은 참고용이며 실제 적용은 통관 때 관세사를 통해 확정됩니다.
 - 화면이 좁아 왼쪽 입력 칸이 보이지 않으면 화면 왼쪽 위의 » 표시를 누르세요.
 """)
 
+# 로그인한 사용자의 목록이 이번 실행에서 바뀌었으면 개인 목록 저장소에 저장한다
+sync_msg = ""
+if ME and STORE and st.session_state.get("me") == ME["email"] and file_hash(WATCH_PATH) != st.session_state.get("synced_hash"):
+    try:
+        doc = watch.load(WATCH_PATH)
+        doc["email"], doc["name"] = ME["email"], doc.get("name") or ME["name"]
+        st.session_state.store_ver = STORE.save(ME["email"], doc, st.session_state.get("store_ver"))
+        watch.save(doc, WATCH_PATH)
+        st.session_state.synced_hash = file_hash(WATCH_PATH)
+    except userstore.Conflict:  # 매월 자동 확인 등이 먼저 바꿨으면 저장된 최신 목록을 다시 불러온다
+        try:
+            pull_my_list()
+            sync_msg = "다른 곳에서 목록이 먼저 바뀌어 저장된 최신 목록을 불러왔습니다. 방금 한 변경은 다시 해 주세요."
+        except userstore.StoreError as ex:
+            sync_msg = f"내 목록을 저장하지 못했습니다: {ex}"
+    except userstore.StoreError as ex:
+        sync_msg = f"내 목록을 저장하지 못했습니다: {ex}"
+
 # 사이드바 아래 상태 줄: 등록·확인 직후에도 바로 맞는 숫자가 보이게 마지막에 채운다
 _n = len(watch.load(WATCH_PATH)["items"]) if WATCH_PATH.exists() else 0
 _alert = st.session_state.get("alert")
-side_status.markdown(f'<div class="side-note">월간 알림 등록 후보 {_n}건' + (f" · 최근 확인에서 알림 {_alert['n_alert']}건" if _alert else "")
-                     + ("<br>실시간 조회 상태입니다." if live else "") + "</div>", unsafe_allow_html=True)
+with side_status.container():
+    who = (f"<br>{e(ME['email'])} 로그인 · 목록 저장됨" if (ME and STORE) else "") if AUTH else ""
+    st.markdown(f'<div class="side-note">월간 알림 등록 후보 {_n}건' + (f" · 최근 확인에서 알림 {_alert['n_alert']}건" if _alert else "")
+                + who + ("<br>실시간 조회 상태입니다." if live else "") + "</div>", unsafe_allow_html=True)
+    if sync_msg:
+        st.warning(sync_msg)
+    if AUTH and not ME and st.button("구글로 로그인 (목록 저장·메일 알림)", key="side_login", use_container_width=True):
+        st.login()

@@ -520,6 +520,22 @@ def test_competitors_and_purchase_condition_inverse(tmp_path):
     import report_html
     doc = report_html.build_html(r)
     assert "4장 · 경쟁제품과 매입 조건" in doc and "가정 시뮬레이션" in doc and "배에 해당" not in doc
+    assert c["age_days"] == -32 and not c["stale"]  # 확인일(11-28)이 기준일(10-27)보다 뒤면 오래된 값이 아니다
+
+
+def test_competitor_prices_are_fixed_snapshot_and_warn_when_old():
+    """경쟁제품 가격은 자동 수집하지 않는 고정값이다. 확인일이 기준일보다 30일 넘게 지나면 다시 확인하라고 알린다."""
+    import report_html
+    rows = [{"name": n, "volume_ml": 700, "type": "", "aged": "", "abv": "", "channel": "온라인몰", "shop": "가게",
+             "price": p, "checked": d, "url": "", "note": ""} for n, p, d in (("A", 100000, "2026-09-01"), ("B", 120000, "2026-10-20"), ("C", 110000, "2026-10-20"))]
+    r = agent.build_result(dict(load_candidate(), competitors=rows), sample=True)  # 기준일 2026-10-27
+    assert r["competitors"]["age_days"] == 56 and r["competitors"]["stale"]
+    doc = report_html.build_html(r)
+    assert "56일 앞서 있어 다시 확인해야 한다" in doc and "다시 확인한 뒤 경쟁제품 표를 고쳐" in doc
+    rows2 = [dict(x, checked="2026-10-20") for x in rows]
+    r2 = agent.build_result(dict(load_candidate(), competitors=rows2), sample=True)
+    doc2 = report_html.build_html(r2)  # 최근 값이면 경고도, 고정값 안내 문구도 없다
+    assert not r2["competitors"]["stale"] and "일 앞서 있어" not in doc2 and "경쟁제품 표를 고쳐" not in doc2 and "자동으로 갱신되지" not in doc2
 
 
 def test_trade_no_data_message():

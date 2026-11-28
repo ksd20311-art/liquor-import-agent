@@ -223,6 +223,14 @@ def build_result(inp: dict, sample: bool, save_samples: bool = False, as_of: dat
     evidence = review.product_evidence(inp, rule.name_ko, report_html.COUNTRY_NAMES)
     comp_rows = inp.get("competitors") or (review.load_competitors(inp["competitors_file"]) if inp.get("competitors_file") else [])
     competitors = review.compare_competitors(comp_rows, inp) if comp_rows else None
+    if competitors:  # 경쟁제품 가격은 사람이 조사한 고정값이라 자동으로 바뀌지 않는다. 오래되면 리포트에서 다시 확인하라고 알린다
+        try:
+            oldest = min(date.fromisoformat(x["checked"]) for x in competitors["rows"] if x["checked"])
+            competitors["age_days"] = (as_of - oldest).days
+            competitors["oldest"] = oldest.isoformat()
+        except ValueError:
+            competitors["age_days"], competitors["oldest"] = None, ""
+        competitors["stale"] = competitors["age_days"] is None or competitors["age_days"] > review.STALE_DAYS
     purchase = None
     if competitors:
         m = float(asm["retail_margin"])

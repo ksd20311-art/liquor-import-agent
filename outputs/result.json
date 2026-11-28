@@ -155,7 +155,10 @@
     "min": 390000.0,
     "max": 420000.0,
     "enough": true,
-    "checked": "2026-11-28"
+    "checked": "2026-11-28",
+    "age_days": 0,
+    "oldest": "2026-11-28",
+    "stale": false
   },
   "purchase": {
     "협정세율": {

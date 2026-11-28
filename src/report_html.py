@@ -509,7 +509,9 @@ def build_html(r: dict) -> str:
                 f"현지 매입가 {fmt_local(bmain['price_max'])}{cur} 이하면 목표 이익 {bmain['margin'] * 100:g}% 확보(가정)")
                if bmain and bmain["price_max"] else "국내 경쟁제품 가격으로는 목표 이익 확보 어려움(가정)")
         bm_now = buy[main]
-        p4c = (f"국내 경쟁제품 {comp['n']}개({e(comp['channel']) or '판매채널 미기재'}) 가운데 비교 조건이 맞는 {comp['n_used']}개의 후보 용량 환산가 중앙값은 "
+        stale_txt = (f"경쟁제품 가격은 사람이 조사한 고정값이며 가장 오래된 확인일({comp.get('oldest') or '미기재'})이 기준일보다 "
+                     f"{comp.get('age_days') if comp.get('age_days') is not None else '?'}일 앞서 있어 다시 확인해야 한다. " if comp.get("stale") else "")
+        p4c = (stale_txt + f"국내 경쟁제품 {comp['n']}개({e(comp['channel']) or '판매채널 미기재'}) 가운데 비교 조건이 맞는 {comp['n_used']}개의 후보 용량 환산가 중앙값은 "
                f"{w(comp['ref'])}원이고 범위는 {w(comp['min'])}~{w(comp['max'])}원이다. "
                + ("" if comp["enough"] else "비교 가능한 제품이 3개보다 적어 기준가로 쓰기에는 부족하다. ")
                + f"지금 입력가 {price_s}{cur}로 들여오면 {main} 도착 원가는 {w(bm_now['landed_now'])}원으로, 중앙값에 팔 때 남는 이익률은 {bm_now['margin_now'] * 100:.0f}%다. "
@@ -577,6 +579,9 @@ def build_html(r: dict) -> str:
     if bmain:
         todo.append(f"수출자에게 견적을 받을 때 {main} 기준 현지 매입가 {fmt_local(bmain['price_max']) + cur if bmain['price_max'] else '상한'} 이하가 가능한지 먼저 묻고, "
                     "받은 견적가와 운임을 넣어 다시 계산할 필요가 있다(4장은 가정 시뮬레이션).")
+    if comp and comp.get("stale"):
+        from review import STALE_DAYS as review_stale_days
+        todo.append(f"국내 경쟁제품 가격의 확인일이 {review_stale_days}일보다 오래되어 판매처에서 다시 확인한 뒤 경쟁제품 표를 고쳐 다시 계산해야 한다.")
     if ev["requests"]:
         todo.append(f"제품 정보 쪽(3쪽)의 추가 자료 {len(ev['requests'])}건을 받아 미확인·추정 값을 확정해야 한다.")
     if dom and gap > 0 and not comp:

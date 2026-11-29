@@ -269,6 +269,21 @@ with st.sidebar:
 st.markdown('<div class="app-head"><i></i><b>수입 주류 원가·시장 리포트 에이전트</b></div>'
             '<div class="app-sub">관세사·포워더 견적을 받기 전에, 여러 후보 가운데 견적을 받아 볼 만한 후보를 거르는 1차 검토 도구입니다. '
             "결과는 참고 원가이며 운임·보험료·통관비는 포함하지 않습니다(리포트의 보정표 참고).</div>", unsafe_allow_html=True)
+# 로그인은 처음에: 구글 로그인은 화면을 새로 여는 과정이라, 로그인 전에 만든 리포트는 사라진다
+if AUTH and not ME:
+    lg0, lg1 = st.columns([4.2, 1])
+    lg0.markdown('<div class="step"><b>먼저 로그인하세요 (선택)</b>구글 계정으로 로그인하면 「월간 알림에 등록」한 후보가 내 목록에 저장되고, '
+                 "매월 1일 원가가 기준 넘게 움직인 후보를 메일로 알려 드립니다. 로그인 과정에서 화면이 새로 열려 <b style='display:inline'>로그인 전에 만든 리포트는 사라지므로</b> "
+                 "리포트를 만들기 전에 로그인하세요. 로그인하지 않아도 리포트는 그대로 만들 수 있습니다.</div>", unsafe_allow_html=True)
+    lg1.markdown("<div style='height:.9rem'></div>", unsafe_allow_html=True)
+    if lg1.button("구글로 로그인", key="top_login", type="primary", use_container_width=True):
+        st.login()
+elif ME and STORE:
+    lg0, lg1 = st.columns([4.2, 1])
+    lg0.markdown(f'<div class="side-note">{e(ME["email"])} 로 로그인했습니다. 「월간 알림에 등록」한 후보는 내 목록에 저장되고 매월 1일 자동으로 확인합니다.</div>',
+                 unsafe_allow_html=True)
+    if lg1.button("로그아웃", key="top_logout", use_container_width=True):
+        st.logout()
 if not live:
     st.warning("API 키가 없어 저장된 실제 API 응답(샘플 모드)으로 계산합니다. 저장된 품목·국가만 시장 추이가 나옵니다.")
 
@@ -340,6 +355,10 @@ with tab_report:
                 item = watch.add(inp, last["sample"], path=WATCH_PATH)
                 saved = " 내 목록에 저장되어 매월 1일 자동으로 확인합니다." if (ME and STORE) else ""
                 st.success(f"등록했습니다: [{item['id']}] {item['name']} · 기준 원가 {agent.won(item['baseline']['landed_main']):,}원.{saved} 「월간 변동 알림」 탭에서 확인합니다.")
+                if AUTH and not ME:
+                    st.warning("로그인하지 않아 이 후보는 이번 접속에서만 보관되고, 창을 닫으면 지워지며 메일도 오지 않습니다. "
+                               "저장과 메일 알림을 원하면 위쪽 [구글로 로그인]을 누른 뒤 리포트를 다시 만들어 등록하세요"
+                               "(로그인하면 화면이 새로 열려 지금 리포트는 사라집니다).")
             except (agent.AgentError, RuntimeError, ValueError) as ex:
                 st.error(f"등록 실패: {ex}")
         if last["concl"]:
@@ -580,6 +599,7 @@ with tab_help:
 
 - 리포트는 만든 자리에서 화면에 전체가 펼쳐집니다. 파일이 필요하면 [리포트 PDF 받기]로 화면과 같은 모양의 PDF를 받습니다(HTML, 근거표, 계산 결과는 「요약과 파일」에 있습니다).
 - 후보를 [월간 알림에 등록]해 두면 「월간 변동 알림」 탭에서 등록 시점 대비 원가 변동과 원인을 확인합니다.
+- 쓰는 순서: **(로그인) → 리포트 만들기 → 월간 알림에 등록**. 로그인은 화면을 새로 여는 과정이라 로그인 전에 만든 리포트는 사라지므로, 저장·메일 알림을 쓰려면 처음에 로그인하세요.
 - 구글 계정으로 로그인하면 내 후보 목록이 저장되고, 매월 1일 09:10(한국 시간)에 자동으로 다시 계산해 기준을 넘은 후보가 있으면 메일(알림 리포트 PDF 첨부)로 알려 드립니다. 메일은 「월간 변동 알림」 탭에서 끌 수 있고, 「내 정보 관리」에서 저장된 정보를 모두 지울 수 있습니다. 후보는 한 사람당 {userstore.MAX_ITEMS}건까지 등록할 수 있습니다.
 - 과세환율과 수입 추이는 관세청 공공 API로 실시간 조회합니다. 조회에 실패하면 저장된 자료로 대신하지 않고 원인(호출 한도 소진, 인터넷 문제)을 안내합니다.
 - 세액과 FTA 판정은 참고용이며 실제 적용은 통관 때 관세사를 통해 확정됩니다.

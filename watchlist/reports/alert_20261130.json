@@ -1,0 +1,272 @@
+[
+  {
+    "id": "w1",
+    "name": "산토리 싱글몰트 위스키 야마자키 12년 700ml (JAN 4901777188914)",
+    "checked_at": "2026-11-30",
+    "snapshot": {
+      "as_of": "2026-11-30",
+      "fx_rate": "8.4409",
+      "fx_week_start": "2026-11-29",
+      "fx_week_end": "2026-12-05",
+      "fx_source": "관세청_관세환율정보 API(실시간 호출)",
+      "fx_warning": "",
+      "local_price": 22500.0,
+      "currency": "JPY",
+      "scenario": "협정세율",
+      "customs_rate": "0.133",
+      "rates": {
+        "협정세율": "0.133",
+        "일반세율": "0.2"
+      },
+      "verdict": "확인 필요",
+      "agreement": "RCEP",
+      "landed": {
+        "협정세율": "458246.56826520000000",
+        "일반세율": "485344.997280000000"
+      },
+      "landed_main": "458246.56826520000000",
+      "expected_retail_main": "595720.538744760000000",
+      "sample_mode": false
+    },
+    "vs_baseline": {
+      "fx_effect": "-34049.95292160000000",
+      "rate_effect": "0E-14",
+      "price_effect": "0E-14",
+      "other_effect": "0E-14",
+      "total": "-34049.95292160000000",
+      "fx_pct": -6.916553633065361,
+      "rate_pct": 0.0,
+      "price_pct": 0.0,
+      "other_pct": 0.0,
+      "pct": -6.916553633065361
+    },
+    "threshold": 5.0,
+    "vs_previous": {
+      "as_of": "2026-11-16",
+      "total": "-1308.36075480000000",
+      "pct": -0.28470171293561725
+    },
+    "alert": true,
+    "messages": [
+      "엔화 과세환율이 100엔당 906.81원에서 844.09원으로 내려 도착 원가가 34,050원(-6.9%) 줄었다.",
+      "적용 관세율은 13.3%로 변하지 않았다.",
+      "현지가는 등록한 값 22,500JPY 그대로다(자동 수집하지 않으므로 직접 갱신해야 반영된다)."
+    ]
+  },
+  {
+    "id": "w2",
+    "name": "Asahi Super Dry 350ml",
+    "checked_at": "2026-11-30",
+    "snapshot": {
+      "as_of": "2026-11-30",
+      "fx_rate": "8.4409",
+      "fx_week_start": "2026-11-29",
+      "fx_week_end": "2026-12-05",
+      "fx_source": "관세청_관세환율정보 API(실시간 호출)",
+      "fx_warning": "",
+      "local_price": 220.0,
+      "currency": "JPY",
+      "scenario": "협정세율",
+      "customs_rate": "0.225",
+      "rates": {
+        "협정세율": "0.225",
+        "일반세율": "0.3"
+      },
+      "verdict": "확인 필요",
+      "agreement": "RCEP",
+      "landed": {
+        "협정세율": "2945.5976550000",
+        "일반세율": "3098.79999000"
+      },
+      "landed_main": "2945.5976550000",
+      "expected_retail_main": "3829.27695150000",
+      "sample_mode": false
+    },
+    "vs_baseline": {
+      "fx_effect": "-185.9334400000",
+      "rate_effect": "0E-10",
+      "price_effect": "0E-10",
+      "other_effect": "0E-10",
+      "total": "-185.9334400000",
+      "fx_pct": -5.937461080839116,
+      "rate_pct": 0.0,
+      "price_pct": 0.0,
+      "other_pct": 0.0,
+      "pct": -5.937461080839116
+    },
+    "threshold": 5.0,
+    "vs_previous": {
+      "as_of": "2026-11-16",
+      "total": "-7.1444450000",
+      "pct": -0.24195966860769857
+    },
+    "alert": true,
+    "messages": [
+      "엔화 과세환율이 100엔당 906.81원에서 844.09원으로 내려 도착 원가가 186원(-5.9%) 줄었다.",
+      "적용 관세율은 22.5%로 변하지 않았다.",
+      "현지가는 등록한 값 220JPY 그대로다(자동 수집하지 않으므로 직접 갱신해야 반영된다)."
+    ]
+  },
+  {
+    "id": "w3",
+    "name": "Macallan 12 Scotch Whisky 70cl",
+    "checked_at": "2026-11-30",
+    "snapshot": {
+      "as_of": "2026-11-30",
+      "fx_rate": "1757.96",
+      "fx_week_start": "2026-11-29",
+      "fx_week_end": "2026-12-05",
+      "fx_source": "관세청_관세환율정보 API(실시간 호출)",
+      "fx_warning": "",
+      "local_price": 70.0,
+      "currency": "GBP",
+      "scenario": "협정세율",
+      "customs_rate": "0",
+      "rates": {
+        "협정세율": "0",
+        "일반세율": "0.2"
+      },
+      "verdict": "확인 필요",
+      "agreement": "한-영",
+      "landed": {
+        "협정세율": "262062.613120000",
+        "일반세율": "314475.1357440000"
+      },
+      "landed_main": "262062.613120000",
+      "expected_retail_main": "340681.3970560000",
+      "sample_mode": false
+    },
+    "vs_baseline": {
+      "fx_effect": "-32976.217120000",
+      "rate_effect": "0E-9",
+      "price_effect": "0E-9",
+      "other_effect": "0E-9",
+      "total": "-32976.217120000",
+      "fx_pct": -11.176907491524224,
+      "rate_pct": 0.0,
+      "price_pct": 0.0,
+      "other_pct": 0.0,
+      "pct": -11.176907491524224
+    },
+    "threshold": 5.0,
+    "vs_previous": {
+      "as_of": "2026-11-16",
+      "total": "-5312.926080000",
+      "pct": -1.987065120428189
+    },
+    "alert": true,
+    "messages": [
+      "파운드 과세환율이 1파운드당 1,979.17원에서 1,757.96원으로 내려 도착 원가가 32,976원(-11.2%) 줄었다.",
+      "적용 관세율은 0%로 변하지 않았다.",
+      "현지가는 등록한 값 70GBP 그대로다(자동 수집하지 않으므로 직접 갱신해야 반영된다)."
+    ]
+  },
+  {
+    "id": "w4",
+    "name": "Maker's Mark Bourbon Whisky 750ml",
+    "checked_at": "2026-11-30",
+    "snapshot": {
+      "as_of": "2026-11-30",
+      "fx_rate": "1342.82",
+      "fx_week_start": "2026-11-29",
+      "fx_week_end": "2026-12-05",
+      "fx_source": "관세청_관세환율정보 API(실시간 호출)",
+      "fx_warning": "",
+      "local_price": 30.0,
+      "currency": "USD",
+      "scenario": "협정세율",
+      "customs_rate": "0",
+      "rates": {
+        "협정세율": "0",
+        "일반세율": "0.2"
+      },
+      "verdict": "확인 필요",
+      "agreement": "한-미",
+      "landed": {
+        "협정세율": "85790.084160000",
+        "일반세율": "102948.1009920000"
+      },
+      "landed_main": "85790.084160000",
+      "expected_retail_main": "111527.1094080000",
+      "sample_mode": false
+    },
+    "vs_baseline": {
+      "fx_effect": "-8664.490560000",
+      "rate_effect": "0E-9",
+      "price_effect": "0E-9",
+      "other_effect": "0E-9",
+      "total": "-8664.490560000",
+      "fx_pct": -9.173182543762344,
+      "rate_pct": 0.0,
+      "price_pct": 0.0,
+      "other_pct": 0.0,
+      "pct": -9.173182543762344
+    },
+    "threshold": 5.0,
+    "vs_previous": {
+      "as_of": "2026-11-16",
+      "total": "-152.053440000",
+      "pct": -0.17692536425810287
+    },
+    "alert": true,
+    "messages": [
+      "달러 과세환율이 1달러당 1,478.44원에서 1,342.82원으로 내려 도착 원가가 8,664원(-9.2%) 줄었다.",
+      "적용 관세율은 0%로 변하지 않았다.",
+      "현지가는 등록한 값 30USD 그대로다(자동 수집하지 않으므로 직접 갱신해야 반영된다)."
+    ]
+  },
+  {
+    "id": "w5",
+    "name": "Moet Chandon Imperial Brut Champagne 750ml",
+    "checked_at": "2026-11-30",
+    "snapshot": {
+      "as_of": "2026-11-30",
+      "fx_rate": "1471.44",
+      "fx_week_start": "2026-11-29",
+      "fx_week_end": "2026-12-05",
+      "fx_source": "관세청_관세환율정보 API(실시간 호출)",
+      "fx_warning": "",
+      "local_price": 45.0,
+      "currency": "EUR",
+      "scenario": "협정세율",
+      "customs_rate": "0",
+      "rates": {
+        "협정세율": "0",
+        "일반세율": "0.15"
+      },
+      "verdict": "확인 필요",
+      "agreement": "한-EU",
+      "landed": {
+        "협정세율": "96872.252400000",
+        "일반세율": "111403.09026000000"
+      },
+      "landed_main": "96872.252400000",
+      "expected_retail_main": "125933.9281200000",
+      "sample_mode": false
+    },
+    "vs_baseline": {
+      "fx_effect": "-14138.724600000",
+      "rate_effect": "0E-9",
+      "price_effect": "0E-9",
+      "other_effect": "0E-8",
+      "total": "-14138.724600000",
+      "fx_pct": -12.736330209939508,
+      "rate_pct": 0.0,
+      "price_pct": 0.0,
+      "other_pct": 0.0,
+      "pct": -12.736330209939508
+    },
+    "threshold": 5.0,
+    "vs_previous": {
+      "as_of": "2026-11-16",
+      "total": "-1774.911600000",
+      "pct": -1.799252536038441
+    },
+    "alert": true,
+    "messages": [
+      "유로 과세환율이 1유로당 1,686.20원에서 1,471.44원으로 내려 도착 원가가 14,139원(-12.7%) 줄었다.",
+      "적용 관세율은 0%로 변하지 않았다.",
+      "현지가는 등록한 값 45EUR 그대로다(자동 수집하지 않으므로 직접 갱신해야 반영된다)."
+    ]
+  }
+]
